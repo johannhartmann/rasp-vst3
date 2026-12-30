@@ -54,6 +54,32 @@ def band_measure(samples, rate, pitch):
     return db_ratio(energy[1], energy[0])
 
 
+def mid_texture(dry, wet, rate, pitch):
+    # One second from the stationary portion gives 1 Hz FFT bins.
+    segment = slice(rate // 2, rate // 2 + rate)
+    window = np.hanning(rate)
+    delta = (wet[segment] - dry[segment]) * window
+    reference = np.abs(np.fft.rfft(dry[segment] * window))**2
+    changed = np.abs(np.fft.rfft(delta))**2
+    frequency = np.arange(len(changed))
+    below_limit = (frequency >= 35) & (frequency <= 2800)
+
+    def band_power(centres):
+        return sum(changed[round(f) - 4:round(f) + 5].sum() for f in centres)
+
+    halves = np.arange(pitch / 2, 2800 - pitch / 8 - 4, pitch)
+    side = (band_power(halves - pitch / 8) + band_power(halves + pitch / 8)) / 2
+    prominence = db_ratio(band_power(halves), max(side, 1.e-30))
+
+    # Exclude narrow bands around integer and half-integer harmonics. A fixed
+    # EQ or an alternating gain on an otherwise clean vowel cannot supply
+    # enough energy in the remaining bins. These are fixture-specific targets.
+    grid_step = pitch / 2
+    distance = np.abs((frequency + grid_step / 2) % grid_step - grid_step / 2)
+    texture = changed[below_limit & (distance > 10)].sum()
+    return prominence, db_ratio(texture, reference[below_limit].sum())
+
+
 def check(bundle):
     block = 128
     for rate in [44100, 48000, 96000]:
@@ -61,6 +87,17 @@ def check(bundle):
             dry = vowel(rate, pitch)
             bypass = render(bundle, dry, rate, 0, block)
             assert np.array_equal(bypass, dry), f'Dry null failed at {rate} Hz'
+            texture_levels = []
+            for knob in [35, 50]:
+                wet = render(bundle, dry, rate, knob, block)
+                assert np.isfinite(wet).all()
+                prominence, texture = mid_texture(dry, wet, rate, pitch)
+                print(f'{rate:5} Hz | input {pitch:3} Hz | {knob}%: half-grid prominence '
+                      f'{prominence:5.1f} dB, off-grid change/input {texture:5.1f} dB')
+                assert prominence <= 6, (rate, pitch, knob, 'stable suboctave', prominence)
+                assert texture >= -30, (rate, pitch, knob, 'insufficient irregular change', texture)
+                texture_levels.append(texture)
+            assert texture_levels[1] > texture_levels[0] + 1, (rate, pitch, 'rasp control response', texture_levels)
             outputs = [render(bundle, dry, rate, knob, block) for knob in [40, 100]]
             assert all(np.isfinite(y).all() for y in outputs)
             mid, high = [band_measure(y, rate, pitch) for y in outputs]
@@ -70,27 +107,33 @@ def check(bundle):
             print(f'{rate:5} Hz | input {pitch:3} Hz | noninteger third partials, '
                   f'relative to integer harmonics: {mid:6.1f} dB at 40%, {high:6.1f} dB at 100%')
         silence = np.zeros(rate, dtype=np.float32)
-        assert np.array_equal(render(bundle, silence, rate, 100), silence)
+        impulse = silence.copy()
+        impulse[rate // 3] = 0.3
         rng = np.random.default_rng(2026)
         fricative = sosfilt(butter(4, 4200, btype='highpass', fs=rate, output='sos'),
                             rng.normal(0, 0.08, size=rate)).astype('float32')
-        noise_out = render(bundle, fricative, rate, 100)
-        noise_diff = db_ratio(np.sum((noise_out-fricative)**2), np.sum(fricative**2))
-        assert noise_diff < -45, noise_diff
         # A fricative after a held vowel catches stale voicing decisions.
         sequence = np.concatenate([vowel(rate, 180, seconds=0.5), fricative, silence])
-        seq_out = render(bundle, sequence, rate, 100)
         noise_region = slice(rate // 2 + round(rate * 0.035), 3 * rate // 2)
-        error = seq_out[noise_region] - sequence[noise_region]
-        tail_db = db_ratio(np.sum(error**2), np.sum(sequence[noise_region]**2))
-        assert tail_db < -40, tail_db
-        assert np.max(np.abs(seq_out[-rate // 4:])) < 1.e-7
-        print(f'{rate:5} Hz | difference/input: isolated fricative {noise_diff:.1f} dB, '
-              f'fricative after a voiced vowel (from 35 ms): {tail_db:.1f} dB')
+        for knob in [50, 100]:
+            assert np.array_equal(render(bundle, silence, rate, knob), silence)
+            assert np.max(np.abs(render(bundle, impulse, rate, knob) - impulse)) < 1.e-6
+            noise_out = render(bundle, fricative, rate, knob)
+            noise_diff = db_ratio(np.sum((noise_out-fricative)**2), np.sum(fricative**2))
+            assert noise_diff < -45, (rate, knob, noise_diff)
+            seq_out = render(bundle, sequence, rate, knob)
+            error = seq_out[noise_region] - sequence[noise_region]
+            tail_db = db_ratio(np.sum(error**2), np.sum(sequence[noise_region]**2))
+            assert tail_db < -40, (rate, knob, tail_db)
+            assert np.max(np.abs(seq_out[-rate // 4:])) < 1.e-7
+            print(f'{rate:5} Hz | {knob}% difference/input: isolated fricative {noise_diff:.1f} dB, '
+                  f'fricative after a voiced vowel (from 35 ms): {tail_db:.1f} dB')
     probe = vowel(48000, 240)
-    out_a = render(bundle, probe, 48000, 100, 32)
-    out_b = render(bundle, probe, 48000, 100, 1024)
-    assert np.max(np.abs(out_a - out_b)) < 1e-5, 'Unexpected block-size dependence'
+    for knob in [35, 50, 100]:
+        out_a = render(bundle, probe, 48000, knob, 32)
+        out_b = render(bundle, probe, 48000, knob, 1024)
+        assert np.max(np.abs(out_a - out_b)) < 1e-5, f'Block-size dependence at {knob}%'
+
 
 
 if __name__ == '__main__':

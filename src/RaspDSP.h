@@ -57,8 +57,13 @@ class RaspDSP {
     float cycle = 0, peak = 0, peakPosition = 0, steering = 0;
     bool odd = false, evaluatedPeak = false;
     float oldVariation = 0, variation = 0, lastVariation = 0, wear = 0;
+    struct Closure {
+        float timing = 0, level = 0, pressure = 0;
+    };
+    Closure previousClosure{}, nextClosure{};
+    float burst = 0;
     float residualPower = 0, residualSlew = 0;
-    std::uint32_t randomState = 0x6a09e667u;
+    std::uint32_t randomState = 0x6a09e667u, grainState = 0xadf8543bu;
 
     static float clamp01(float x) noexcept { return std::clamp(x, 0.f, 1.f); }
     static float smooth(float x) noexcept {
@@ -77,11 +82,28 @@ class RaspDSP {
                          : std::sin(pi * bandwidth * t) / (pi * t);
         return sinc * windowValue;
     }
-    float signedVariation() noexcept {
-        randomState ^= randomState << 13;
-        randomState ^= randomState >> 17;
-        randomState ^= randomState << 5;
-        return static_cast<float>(randomState >> 8) * (2.f / 16777216.f) - 1.f;
+    static float signedVariation(std::uint32_t& state) noexcept {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return static_cast<float>(state >> 8) * (2.f / 16777216.f) - 1.f;
+    }
+
+    void chooseClosure() noexcept {
+        previousClosure = nextClosure;
+        // A random onset can reinforce a decaying group of closures. Both its
+        // probability and decay use seconds, so the grain does not settle on
+        // every second or third pulse as pitch changes.
+        const float seconds = period / rate;
+        burst *= std::exp(-seconds / 0.021f);
+        const float onsetProbability = -std::expm1(-seconds / 0.036f);
+        if (0.5f * (signedVariation(grainState) + 1.f) < onsetProbability)
+            burst += (1.f - burst) * (0.76f + 0.24f * signedVariation(grainState));
+        const float scatter = 0.40f + 1.05f * burst;
+        const float irregular = signedVariation(grainState);
+        nextClosure.timing = 0.22f * previousClosure.timing + 0.78f * scatter * irregular;
+        nextClosure.level = scatter * (0.56f * signedVariation(grainState) - 0.34f * irregular);
+        nextClosure.pressure = 0.13f + burst * (0.73f + 0.23f * signedVariation(grainState));
     }
     void analysePitch() noexcept {
         // Normalized correlation uses equal-length windows at all lags.
@@ -181,9 +203,61 @@ class RaspDSP {
             evaluatedPeak = false;
             lastVariation = oldVariation;
             oldVariation = variation;
-            variation = signedVariation();
-            wear = 0.72f * wear + 0.28f * signedVariation();
+            variation = signedVariation(randomState);
+            wear = 0.72f * wear + 0.28f * signedVariation(randomState);
+            chooseClosure();
         }
+    }
+
+    float raspDifference(float source) const noexcept {
+        // Hold one set of parameters throughout each closure and transition
+        // smoothly to the next set in the open part of the estimated cycle.
+        const float cross = smooth((cycle - 0.19f) / 0.57f);
+        const float timing = previousClosure.timing + cross * (nextClosure.timing - previousClosure.timing);
+        const float level = previousClosure.level + cross * (nextClosure.level - previousClosure.level);
+        const float pressure = previousClosure.pressure + cross * (nextClosure.pressure - previousClosure.pressure);
+        const float relativePhase = cycle < 0.5f ? cycle : cycle - 1.f;
+        const float closure = smooth(1.f - std::abs(relativePhase) / 0.27f);
+        const float accent = 0.85f + 0.25f * smooth((fastPower / (slowPower + 1.e-10f) - 0.60f) / 1.3f);
+        const float strength = pressure * accent;
+
+        // Displace a real pulse a little and squeeze the flanks near closure.
+        // Pulling the two flanks in opposite directions changes pulse width.
+        const float maxShift = std::min(0.048f * period, 0.64f * (baseDelay - 1.f));
+        const float squeeze = std::min(0.036f * period, 0.30f * (baseDelay - 1.f));
+        const float age = std::clamp(baseDelay + maxShift * timing
+                                   - squeeze * strength * (relativePhase / 0.14f) * closure,
+                                     1.f, 2.f * baseDelay);
+        const float warped = excitation.interpolate(age);
+        // Short, source-derived delayed return changes the slope and spectral
+        // balance of selected closures. Its delay and strength follow the
+        // same event, so the resulting grain follows articulation.
+        const float returnDelay = rate * (0.00024f + 0.00055f * strength);
+        const float edge = warped - excitation.interpolate(age + returnDelay);
+        const float colour = (0.20f + 1.35f * strength) * (0.17f + 0.83f * closure);
+        return (1.f + 0.75f * level) * warped - source + colour * edge;
+    }
+
+    float growlDifference(float source) const noexcept {
+        // This branch retains the pronounced low oscillator at the top end.
+        const float timeVariation = lastVariation + (oldVariation - lastVariation) * smooth(cycle);
+        const float warp = std::min(0.032f * period, baseDelay - 1.f)
+                         * (0.32f + 0.68f * control) * timeVariation;
+        const float warped = excitation.interpolate(baseDelay + warp);
+        const float alternating = (0.42f + 0.23f * control) * (1.f + 0.40f * wear);
+        const float halfRate = (odd ? -1.f : 1.f) * std::cos(pi * cycle);
+        const float thirdPhase = (cycleInThree + cycle) / 3.f;
+        const float thirdRate = std::cos(2.f * pi * thirdPhase);
+        const float amplitude = 0.96f + 0.22f * alternating * halfRate
+                              + 0.62f * thirdRate + 0.105f * timeVariation;
+        auto pulse = [](float phase, float centre, float radius) noexcept {
+            const float distance = std::abs(phase - centre);
+            return smooth(1.f - std::min(distance, 1.f - distance) / radius);
+        };
+        const float secondary = pulse(thirdPhase, 0.07f, 0.105f)
+                              - 0.35f * pulse(thirdPhase, 0.85f, 0.30f);
+        const float drive = (1.f + 0.24f * wear) * std::sqrt(residualPower);
+        return amplitude * warped - source + 1.15f * drive * secondary;
     }
 
     float transform(float sample) noexcept {
@@ -226,35 +300,13 @@ class RaspDSP {
         const float wanted = tracking * localConfidence * onset * level;
         gate += (wanted < gate ? gateRelease : gateAttack) * (wanted - gate);
 
-        // A two-cycle envelope weakens alternating closures. Slow random depth
-        // and small, cycle-continuous timing offsets break rigid octave buzz.
-        // Variation affects the real excitation; there is no additive noise.
-        const float halfRate = (odd ? -1.f : 1.f) * std::cos(pi * cycle);
-        const float shape = smooth(cycle);
-        const float timeVariation = lastVariation + (oldVariation - lastVariation) * shape;
-        const float warp = std::min(0.032f * period, baseDelay - 1.f)
-                         * (0.32f + 0.68f * control) * timeVariation;
-        const float warped = excitation.interpolate(baseDelay + warp);
-        const float alternating = (0.42f + 0.23f * control) * (1.f + 0.40f * wear);
-        // At the top of the control a secondary 1:3 oscillator couples to
-        // the tracked cycles. Its own asymmetric closure is driven by source
-        // energy, and it also alters the main pulse train's amplitude.
-        const float growl = smooth((control - 0.58f) / 0.38f);
-        const float thirdPhase = (cycleInThree + cycle) / 3.f;
-        const float thirdRate = std::cos(2.f * pi * thirdPhase);
-        const float amplitude = 0.96f + (1.f - 0.78f * growl) * alternating * halfRate
-                              + growl * 0.62f * thirdRate + 0.105f * timeVariation;
         residualPower += residualSlew * (source * source - residualPower);
-        auto pulse = [](float phase, float centre, float radius) noexcept {
-            const float distance = std::abs(phase - centre);
-            return smooth(1.f - std::min(distance, 1.f - distance) / radius);
-        };
-        // Unequal widths and area-balanced polarities approximate a brief
-        // closure and a longer return; the pulse has negligible DC.
-        const float secondary = pulse(thirdPhase, 0.07f, 0.105f)
-                              - 0.35f * pulse(thirdPhase, 0.85f, 0.30f);
-        const float drive = (1.f + 0.24f * wear) * std::sqrt(residualPower);
-        float delta = gate * (amplitude * warped - source + 1.15f * growl * drive * secondary);
+        // Full-band dry and the confidence gate are shared, but the two
+        // excitation models have independent control and random sequences.
+        const float growl = smooth((control - 0.65f) / 0.33f);
+        const float rasp = growl < 1.f ? raspDifference(source) : 0.f;
+        const float growlDelta = growl > 0.f ? growlDifference(source) : 0.f;
+        float delta = gate * ((1.f - growl) * rasp + growl * growlDelta);
         // Running only the difference through the inverse lattice preserves the
         // full-band dry voice, including the unprocessed upper frequencies.
         for (int i = order - 1; i >= 0; --i) {
@@ -320,7 +372,9 @@ public:
         cycle = peak = peakPosition = steering = 0;
         oldVariation = variation = lastVariation = wear = 0;
         cycleInThree = zeroCount = 0;
-        residualPower = 0;
+        residualPower = burst = 0;
+        previousClosure = nextClosure = {};
+        grainState = 0xadf8543bu;
         odd = evaluatedPeak = false;
         period = targetPeriod = rate / 160.f;
         randomState = 0x6a09e667u;
