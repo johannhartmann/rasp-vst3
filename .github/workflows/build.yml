@@ -1,0 +1,125 @@
+name: Build and test VST3
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  native:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS-arm64
+            runner: macos-15
+            python_arch: arm64
+          - platform: Windows-x64
+            runner: windows-2022
+            vs_arch: x64
+            pe_machine: '8664'
+            bundle_arch: x86_64
+            python_arch: x64
+          - platform: Windows-arm64
+            runner: windows-11-arm
+            vs_arch: ARM64
+            pe_machine: 'AA64'
+            bundle_arch: arm64
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - name: Fetch Steinberg validator 3.8.1 sources
+        uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+        with:
+          repository: steinbergmedia/vst3sdk
+          ref: 3cdf9ca5d1f5b1b21e0a86832aa4abe55607bd96
+          path: .ci-sdk
+          persist-credentials: false
+
+      - name: Get validator dependencies
+        run: git -C .ci-sdk submodule update --init --depth 1 --jobs 4 base cmake pluginterfaces public.sdk
+
+      - name: Configure Apple Silicon builds
+        if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = arm64
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+          cmake -S .ci-sdk -B validator-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF -DSMTG_BUILD_UNIVERSAL_BINARY=OFF
+
+      - name: Configure native Windows builds
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          VS_ARCH: ${{ matrix.vs_arch }}
+        run: |
+          cmake -S . -B build -A $env:VS_ARCH
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cmake -S .ci-sdk -B validator-build -A $env:VS_ARCH -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF
+
+      - name: Build plug-in and DSP tests
+        run: cmake --build build --config Release --parallel 3 --target Rasp-vst3 rasp-dsp-check
+
+      - name: Test native DSP
+        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+
+      - name: Build native VST3 validation host
+        run: cmake --build validator-build --config Release --parallel 3 --target validator
+
+      - name: Verify Apple Silicon bundle and run Steinberg validator
+        if: runner.os == 'macOS'
+        run: |
+          bundle="$PWD/build/bin/Rasp.vst3"
+          test "$(lipo -archs "$bundle/Contents/MacOS/Rasp")" = arm64
+          codesign --verify --strict --verbose=2 "$bundle"
+          validator-build/bin/Release/validator "$bundle"
+
+      - name: Verify Windows module and validation host architecture, run validator
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          BUNDLE_ARCH: ${{ matrix.bundle_arch }}
+          PE_MACHINE: ${{ matrix.pe_machine }}
+        run: |
+          $bundle = (Resolve-Path build/bin/Rasp.vst3).Path
+          $hostExe = (Resolve-Path validator-build/bin/Release/validator.exe).Path
+          $module = Join-Path $bundle "Contents/$env:BUNDLE_ARCH-win/Rasp.vst3"
+          foreach ($binary in @($module, $hostExe)) {
+            $bytes = [IO.File]::ReadAllBytes($binary)
+            $offset = [BitConverter]::ToInt32($bytes, 0x3c)
+            if ([BitConverter]::ToUInt32($bytes, $offset) -ne 0x4550) { throw "Invalid PE signature: $binary" }
+            $machine = [BitConverter]::ToUInt16($bytes, ($offset + 4)).ToString('X4')
+            if ($machine -ne $env:PE_MACHINE) { throw "Unexpected PE machine $machine for $binary" }
+          }
+          & $hostExe $bundle
+          exit $LASTEXITCODE
+
+      - name: Set up Python VST3 host
+        if: matrix.python_arch != ''
+        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.python_arch }}
+
+      - name: Install audio test dependencies
+        if: matrix.python_arch != ''
+        run: >-
+          python -m pip install --only-binary=:all: numpy==2.3.5 scipy==1.17.0 pedalboard==0.9.26
+
+      - name: Test rendered audio through the VST3 host
+        if: matrix.python_arch != ''
+        run: python tests/check_vst.py build/bin/Rasp.vst3
+
+      - name: Archive the tested bundle
+        working-directory: build/bin
+        run: cmake -E tar cf "Rasp-${{ matrix.platform }}.zip" --format=zip Rasp.vst3
+
+      - name: Upload the installable ZIP
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          path: build/bin/Rasp-${{ matrix.platform }}.zip
+          archive: false
+          if-no-files-found: error

@@ -1,0 +1,8 @@
+/build*/
+/validator-build/
+/.ci-sdk/
+/.venv*/
+__pycache__/
+*.pyc
+.DS_Store
+.vs/

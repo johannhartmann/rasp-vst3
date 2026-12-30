@@ -1,0 +1,363 @@
+#pragma once
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <vector>
+
+// Single-channel causal processor. Call prepare() off the audio thread.
+// The delayed original stays intact. Only a formant-filtered excitation
+// difference is added, so zero amount returns the latency-aligned input.
+class RaspDSP {
+    template <std::size_t N> struct Ring {
+        static_assert((N & (N - 1)) == 0, "power-of-two ring size required");
+        std::array<float, N> data{};
+        std::size_t position = 0;
+        void push(float sample) noexcept {
+            position = (position + 1) & (N - 1);
+            data[position] = sample;
+        }
+        float at(int age) const noexcept {
+            return data[(position - static_cast<std::size_t>(age)) & (N - 1)];
+        }
+        float interpolate(float age) const noexcept {
+            const int i = static_cast<int>(age);
+            const float fraction = age - i;
+            return at(i) + fraction * (at(i + 1) - at(i));
+        }
+    };
+
+    static constexpr int halfFilter = 8;
+    static constexpr int order = 14;
+    static constexpr int pitchStride = 3;
+    static constexpr float pi = 3.14159265358979323846f;
+
+    Ring<2048> fullInput;
+    Ring<1024> speech, emphasis, excitation;
+    Ring<1024> pitchAudio;
+    Ring<32> difference;
+    std::array<float, order> targetK{}, k{}, analysisMemory{};
+    std::array<float, order + 1> synthesisMemory{};
+    std::array<float, 384> pitchScore{};
+    std::array<float, 480> lpcFrame{}, window{};
+    std::vector<float> downFilter;
+    std::vector<std::array<float, 2 * halfFilter + 1>> upFilter;
+    int stride = 4, phaseInStride = 0, hopClock = 0;
+    int hop = 72, frameLength = 288, compareLength = 100;
+    int minLag = 6, maxLag = 72, baseDelay = 8, delay = 96;
+    int filled = 0, cycleInThree = 0, zeroCount = 0, sleepAfter = 12000;
+    float rate = 12000.f, control = 0, controlSlew = 0, kSlew = 0;
+    float periodicSlew = 0, gateAttack = 0, gateRelease = 0;
+    float pitchLP = 0, pitchLP2 = 0, pitchPole = 0, previousInput = 0;
+    float period = 70.f, targetPeriod = 70.f, tracking = 0, periodSlew = 0;
+    float shortError = 0, shortPower = 0, fastPower = 0, slowPower = 0;
+    float slowSlew = 0, gate = 0, deEmph = 0;
+    float cycle = 0, peak = 0, peakPosition = 0, steering = 0;
+    bool odd = false, evaluatedPeak = false;
+    float oldVariation = 0, variation = 0, lastVariation = 0, wear = 0;
+    float residualPower = 0, residualSlew = 0;
+    std::uint32_t randomState = 0x6a09e667u;
+
+    static float clamp01(float x) noexcept { return std::clamp(x, 0.f, 1.f); }
+    static float smooth(float x) noexcept {
+        x = clamp01(x);
+        return x * x * (3.f - 2.f * x);
+    }
+    static float onePole(float seconds, float sampleRate) noexcept {
+        return -std::expm1(-1.f / (seconds * sampleRate));
+    }
+    static float filterKernel(float t) noexcept {
+        if (std::abs(t) >= halfFilter) return 0.f;
+        const float windowValue = 0.42f + 0.50f * std::cos(pi * t / halfFilter)
+                                   + 0.08f * std::cos(2.f * pi * t / halfFilter);
+        constexpr float bandwidth = 0.84f;
+        const float sinc = std::abs(t) < 1.e-6f ? bandwidth
+                         : std::sin(pi * bandwidth * t) / (pi * t);
+        return sinc * windowValue;
+    }
+    float signedVariation() noexcept {
+        randomState ^= randomState << 13;
+        randomState ^= randomState >> 17;
+        randomState ^= randomState << 5;
+        return static_cast<float>(randomState >> 8) * (2.f / 16777216.f) - 1.f;
+    }
+    void analysePitch() noexcept {
+        // Normalized correlation uses equal-length windows at all lags.
+        float energy = 0;
+        for (int j = 0; j < compareLength; ++j) {
+            const float x = pitchAudio.at(j * pitchStride);
+            energy += x * x;
+        }
+        if (energy < compareLength * 1.e-9f) { tracking = 0; return; }
+        float strongest = 0;
+        for (int lag = minLag - 1; lag <= maxLag + 1; ++lag) {
+            float cross = 0, referenceEnergy = 0;
+            for (int j = 0; j < compareLength; ++j) {
+                const float y = pitchAudio.at(j * pitchStride + lag);
+                cross += pitchAudio.at(j * pitchStride) * y;
+                referenceEnergy += y * y;
+            }
+            const float score = cross / std::sqrt(1.e-18f + energy * referenceEnergy);
+            pitchScore[lag] = score;
+            if (lag >= minLag && lag <= maxLag) strongest = std::max(strongest, score);
+        }
+        int best = 0;
+        const float threshold = std::max(0.58f, strongest - 0.065f);
+        for (int lag = minLag; lag <= maxLag; ++lag) {
+            const float q = pitchScore[lag];
+            if (q >= threshold && q > pitchScore[lag - 1] && q >= pitchScore[lag + 1]) {
+                best = lag;
+                break;
+            }
+        }
+        if (best == 0) { tracking = 0; return; }
+        const float l = pitchScore[best - 1], m = pitchScore[best], r = pitchScore[best + 1];
+        const float denominator = l - 2.f * m + r;
+        const float offset = denominator < -1.e-6f
+                           ? std::clamp(0.5f * (l - r) / denominator, -0.5f, 0.5f) : 0;
+        const float estimate = best + offset;
+        if (tracking < 0.05f || std::abs(std::log(estimate / period)) > 0.22f) {
+            period = estimate;
+            gate *= 0.5f;
+            steering = 0;
+        }
+        targetPeriod = estimate;
+        tracking = smooth((m - 0.58f) / 0.30f);
+    }
+
+    void analyseEnvelope() noexcept {
+        // Mild diagonal loading keeps a nearly sinusoidal vowel from producing
+        // very narrow, high-gain synthesis resonances.
+        std::array<double, order + 1> autocorrelation{}, a{}, next{};
+        for (int i = 0; i < frameLength; ++i)
+            lpcFrame[i] = emphasis.at(i) * window[i];
+        // At high F0, LPC can fit an individual harmonic as if it were a
+        // narrow formant. Smooth the envelope in frequency by tapering lags.
+        const double smoothing = 2.0 * pi * std::max(40.f / rate, 0.32f / targetPeriod);
+        for (int lag = 0; lag <= order; ++lag) {
+            double sum = 0;
+            for (int i = lag; i < frameLength; ++i)
+                sum += static_cast<double>(lpcFrame[i]) * lpcFrame[i - lag];
+            const double width = lag * smoothing;
+            autocorrelation[lag] = sum * std::exp(-0.5 * width * width);
+        }
+        if (autocorrelation[0] < 1.e-11) { targetK.fill(0); return; }
+        double error = autocorrelation[0] * 1.004 + 1.e-12;
+        a[0] = 1;
+        for (int n = 1; n <= order; ++n) {
+            double cross = autocorrelation[n];
+            for (int i = 1; i < n; ++i) cross += a[i] * autocorrelation[n - i];
+            const double reflection = std::clamp(-cross / error, -0.976, 0.976);
+            targetK[n - 1] = static_cast<float>(reflection);
+            next[0] = 1;
+            for (int i = 1; i < n; ++i) next[i] = a[i] + reflection * a[n - i];
+            next[n] = reflection;
+            a = next;
+            error = std::max(1.e-12, error * (1.0 - reflection * reflection));
+        }
+    }
+
+    void advanceCycle(float source) noexcept {
+        // Nudge the oscillator toward a strong local residual peak once per
+        // cycle. An octave error or ambiguous closure can still unlock it.
+        if (cycle > 0.75f || (cycle < 0.25f && !evaluatedPeak)) {
+            const float level = std::abs(source);
+            if (level > peak) {
+                peak = level;
+                peakPosition = cycle > 0.75f ? cycle - 1.f : cycle;
+            }
+        } else if (cycle >= 0.25f && !evaluatedPeak) {
+            steering = tracking * 0.32f * peakPosition;
+            peak = peakPosition = 0;
+            evaluatedPeak = true;
+        }
+        cycle += (1.f - steering) / period;
+        if (cycle >= 1.f) {
+            cycle -= 1.f;
+            odd = !odd;
+            cycleInThree = (cycleInThree + 1) % 3;
+            evaluatedPeak = false;
+            lastVariation = oldVariation;
+            oldVariation = variation;
+            variation = signedVariation();
+            wear = 0.72f * wear + 0.28f * signedVariation();
+        }
+    }
+
+    float transform(float sample) noexcept {
+        speech.push(sample);
+        const float pre = sample - 0.78f * previousInput;
+        previousInput = sample;
+        emphasis.push(pre);
+        pitchLP += pitchPole * (sample - pitchLP);
+        pitchLP2 += pitchPole * (pitchLP - pitchLP2);
+        pitchAudio.push(pitchLP2);
+        if (filled < 1024) ++filled;
+        if (++hopClock >= hop) {
+            hopClock = 0;
+            if (filled >= maxLag + compareLength * pitchStride + 2) analysePitch();
+            analyseEnvelope();
+        }
+        period += periodSlew * (targetPeriod - period);
+        float forward = pre, backward = pre;
+        for (int i = 0; i < order; ++i) {
+            k[i] += kSlew * (targetK[i] - k[i]);
+            const float previous = analysisMemory[i];
+            analysisMemory[i] = backward;
+            backward = previous + k[i] * forward;
+            forward += k[i] * previous;
+        }
+        excitation.push(forward);
+        const float source = excitation.at(baseDelay);
+        advanceCycle(source);
+
+        const float original = speech.at(baseDelay);
+        const float reference = speech.interpolate(baseDelay + period);
+        const float mismatch = original - reference;
+        shortError += periodicSlew * (mismatch * mismatch - shortError);
+        shortPower += periodicSlew * (original * original + reference * reference - shortPower);
+        fastPower += periodicSlew * (original * original - fastPower);
+        slowPower += slowSlew * (original * original - slowPower);
+        const float localConfidence = smooth((0.89f - shortError / (shortPower + 1.e-10f)) / 0.64f);
+        const float onset = smooth((6.f - fastPower / (slowPower + 1.e-10f)) / 3.f);
+        const float level = smooth((slowPower - 1.e-9f) / 2.e-8f);
+        const float wanted = tracking * localConfidence * onset * level;
+        gate += (wanted < gate ? gateRelease : gateAttack) * (wanted - gate);
+
+        // A two-cycle envelope weakens alternating closures. Slow random depth
+        // and small, cycle-continuous timing offsets break rigid octave buzz.
+        // Variation affects the real excitation; there is no additive noise.
+        const float halfRate = (odd ? -1.f : 1.f) * std::cos(pi * cycle);
+        const float shape = smooth(cycle);
+        const float timeVariation = lastVariation + (oldVariation - lastVariation) * shape;
+        const float warp = std::min(0.032f * period, baseDelay - 1.f)
+                         * (0.32f + 0.68f * control) * timeVariation;
+        const float warped = excitation.interpolate(baseDelay + warp);
+        const float alternating = (0.42f + 0.23f * control) * (1.f + 0.40f * wear);
+        // At the top of the control a secondary 1:3 oscillator couples to
+        // the tracked cycles. Its own asymmetric closure is driven by source
+        // energy, and it also alters the main pulse train's amplitude.
+        const float growl = smooth((control - 0.58f) / 0.38f);
+        const float thirdPhase = (cycleInThree + cycle) / 3.f;
+        const float thirdRate = std::cos(2.f * pi * thirdPhase);
+        const float amplitude = 0.96f + (1.f - 0.78f * growl) * alternating * halfRate
+                              + growl * 0.62f * thirdRate + 0.105f * timeVariation;
+        residualPower += residualSlew * (source * source - residualPower);
+        auto pulse = [](float phase, float centre, float radius) noexcept {
+            const float distance = std::abs(phase - centre);
+            return smooth(1.f - std::min(distance, 1.f - distance) / radius);
+        };
+        // Unequal widths and area-balanced polarities approximate a brief
+        // closure and a longer return; the pulse has negligible DC.
+        const float secondary = pulse(thirdPhase, 0.07f, 0.105f)
+                              - 0.35f * pulse(thirdPhase, 0.85f, 0.30f);
+        const float drive = (1.f + 0.24f * wear) * std::sqrt(residualPower);
+        float delta = gate * (amplitude * warped - source + 1.15f * growl * drive * secondary);
+        // Running only the difference through the inverse lattice preserves the
+        // full-band dry voice, including the unprocessed upper frequencies.
+        for (int i = order - 1; i >= 0; --i) {
+            delta -= k[i] * synthesisMemory[i];
+            synthesisMemory[i + 1] = synthesisMemory[i] + k[i] * delta;
+        }
+        synthesisMemory[0] = delta;
+        deEmph = delta + 0.78f * deEmph;
+        const float ceiling = 2.4f * std::sqrt(slowPower + 1.e-12f);
+        return std::clamp(deEmph, -ceiling, ceiling);
+    }
+
+public:
+    void prepare(double sampleRate) {
+        const float fs = static_cast<float>(std::clamp(sampleRate, 8000.0, 384000.0));
+        stride = std::max(1, static_cast<int>(std::round(fs / 12000.f)));
+        rate = fs / stride;
+        hop = static_cast<int>(std::round(0.006f * rate));
+        frameLength = std::clamp(static_cast<int>(std::round(0.024f * rate)), 80, 480);
+        compareLength = static_cast<int>(std::round(0.024f * rate / pitchStride));
+        minLag = std::max(2, static_cast<int>(std::floor(rate / 720.f)));
+        maxLag = std::min(381, static_cast<int>(std::ceil(rate / 58.f)));
+        baseDelay = std::max(2, static_cast<int>(std::round(0.0007f * rate)));
+        delay = (2 * halfFilter + baseDelay) * stride;
+        sleepAfter = static_cast<int>(0.18f * fs);
+        residualSlew = onePole(0.008f, rate);
+        controlSlew = onePole(0.006f, fs);
+        kSlew = onePole(0.004f, rate);
+        periodSlew = onePole(0.0025f, rate);
+        periodicSlew = onePole(0.0025f, rate);
+        gateAttack = onePole(0.009f, rate);
+        gateRelease = onePole(0.0016f, rate);
+        slowSlew = onePole(0.023f, rate);
+        pitchPole = 1.f - std::exp(-2.f * pi * 1150.f / rate);
+        for (int i = 0; i < frameLength; ++i)
+            window[i] = 0.5f - 0.5f * std::cos(2.f * pi * i / (frameLength - 1));
+        downFilter.resize(2 * halfFilter * stride + 1);
+        float total = 0;
+        for (int j = 0; j < static_cast<int>(downFilter.size()); ++j) {
+            downFilter[j] = filterKernel(static_cast<float>(j) / stride - halfFilter);
+            total += downFilter[j];
+        }
+        for (auto& coefficient : downFilter) coefficient /= total;
+        upFilter.resize(stride);
+        for (int p = 0; p < stride; ++p) {
+            total = 0;
+            for (int j = 0; j <= 2 * halfFilter; ++j) {
+                upFilter[p][j] = filterKernel(j + static_cast<float>(p) / stride - halfFilter);
+                total += upFilter[p][j];
+            }
+            for (auto& coefficient : upFilter[p]) coefficient /= total;
+        }
+        reset();
+    }
+
+    void reset() noexcept {
+        fullInput = {}; speech = {}; emphasis = {}; excitation = {};
+        pitchAudio = {}; difference = {};
+        targetK.fill(0); k.fill(0); analysisMemory.fill(0); synthesisMemory.fill(0);
+        phaseInStride = hopClock = filled = 0;
+        control = pitchLP = pitchLP2 = previousInput = tracking = 0;
+        shortError = shortPower = fastPower = slowPower = gate = deEmph = 0;
+        cycle = peak = peakPosition = steering = 0;
+        oldVariation = variation = lastVariation = wear = 0;
+        cycleInThree = zeroCount = 0;
+        residualPower = 0;
+        odd = evaluatedPeak = false;
+        period = targetPeriod = rate / 160.f;
+        randomState = 0x6a09e667u;
+    }
+
+    int latencySamples() const noexcept { return delay; }
+
+    float process(float input, float amount) noexcept {
+        amount = clamp01(amount);
+        if (input != 0.f) zeroCount = 0;
+        else if (zeroCount >= sleepAfter) {
+            control += controlSlew * (amount - control);
+            if (amount == 0.f && control < 1.e-7f) control = 0.f;
+            return 0.f;
+        } else if (++zeroCount == sleepAfter) {
+            // Clear tails when digital silence persists, avoiding denormal
+            // arithmetic during a DAW's idle transport.
+            const float retainedControl = control;
+            reset();
+            control = retainedControl;
+            zeroCount = sleepAfter;
+        }
+        fullInput.push(input);
+        control += controlSlew * (amount - control);
+        if (amount == 0 && control < 1.e-7f) control = 0;
+        if (phaseInStride == 0) {
+            float low = 0;
+            for (int j = 0; j < static_cast<int>(downFilter.size()); ++j)
+                low += downFilter[j] * fullInput.at(j);
+            difference.push(transform(low));
+        }
+        float wet = 0;
+        if (control > 0) {
+            const auto& taps = upFilter[phaseInStride];
+            for (int j = 0; j <= 2 * halfFilter; ++j) wet += taps[j] * difference.at(j);
+        }
+        if (++phaseInStride == stride) phaseInStride = 0;
+        return fullInput.at(delay) + control * wet;
+    }
+};
