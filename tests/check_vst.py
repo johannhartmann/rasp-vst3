@@ -1,5 +1,6 @@
 """End-to-end VST3 signal tests. Requires numpy, scipy and pedalboard."""
 import argparse
+import sysconfig
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +18,18 @@ def vowel(sample_rate, pitch, seconds=2):
                               for centre, width, gain in [(740, 100, 4), (1170, 130, 3), (2520, 175, 2)])
         signal += envelope * np.cos(2 * np.pi * f * t) / harmonic**0.9
     return (0.32 * signal / np.max(np.abs(signal))).astype('float32')
+
+
+def pedalboard_path(bundle):
+    # Pedalboard 0.9.26 tests existsAsFile() when scanning a Windows VST3.
+    # Steinberg's validator checks the complete bundle in a separate CI step.
+    if bundle.is_dir() and sysconfig.get_platform().startswith('win'):
+        platform_dirs = {'win-amd64': 'x86_64-win', 'win-arm64': 'arm64-win'}
+        module = bundle / 'Contents' / platform_dirs[sysconfig.get_platform()] / bundle.name
+        if not module.is_file():
+            raise FileNotFoundError(f'Missing VST3 module for this Python host: {module}')
+        return module
+    return bundle
 
 
 def render(bundle, samples, rate, amount, block=128):
@@ -83,4 +96,6 @@ def check(bundle):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('bundle', type=Path, help='Path to a VST3 bundle built for this computer')
-    check(parser.parse_args().bundle.resolve())
+    plugin_path = pedalboard_path(parser.parse_args().bundle.resolve())
+    print(f'Rendering through {plugin_path}', flush=True)
+    check(plugin_path)

@@ -26,6 +26,26 @@ Der Eingang bleibt als zeitlich angepasste Originalspur in voller Bandbreite erh
 
 **Grenzen.** Der Frequenzbereich beschreibt den Suchraum des Trackers. Oktavfehler, sehr kurze Noten, Doppelungen, Hall und bereits stark behauchte oder irreguläre Stimmen können die Schätzung stören. Die Analyse braucht aus Stille ungefähr 40–45 ms stimmhaften Verlauf. Die gemeldete Audiolatenz beträgt bei 48 kHz nur 96 Samples (2 ms). Der tiefere Anteil kann bei hohen Noten als eigene Stimme erscheinen. Ein Referenzvergleich muss gerade diesen Fehler erkennbar machen.
 
+## Hörbefund: Die Mitte klingt bereits nach Growl
+
+Der erste Hörvergleich hat das musikalische Ziel im unteren und mittleren Reglerbereich verfehlt. Der gewünschte Soul-Rasp soll als Korn im gesungenen Ton wahrnehmbar sein. Bei 0.1.0 tritt schon vor dem eigentlichen Growl eine tiefere, regelmäßige Pulsation hervor.
+
+Unterhalb von 58 % ist der explizite Drittel-Oszillator ausgeblendet. In diesem Bereich schwächt der DSP alternierende Stimmpulse ab. Bei 180 Hz Eingangsfrequenz wiederholt sich das Muster also 90-mal pro Sekunde, solange der Vokal als hinreichend periodisch gilt. Das erzeugt ein Halbraster zwischen den ursprünglichen Harmonischen. Die Zufallsterme verändern seine Tiefe und die Pulszeitpunkte. Eine regelmäßige Komponente bleibt bestehen.
+
+**Kontrollversuch auf dem importierten DSP.** Drei sonst identische Render eines synthetischen 240-Hz-Vokals, bei 48 kHz und 35 % Reglerstellung. Gemessen wurde die summierte Leistung in schmalen Frequenzbändern um die Halbrasterlinien (120, 360, 600 Hz usw.) relativ zu den ganzzahligen Harmonischen bis knapp 2,9 kHz. Analysefenster 0,5–1,5 s, Hann-Fenster, Bandbreite ±4 Hz.
+
+| Variante | Halbraster relativ zum harmonischen Raster |
+| --- | ---: |
+| 0.1.0 unverändert | −18,8 dB |
+| Alternierender Amplitudenterm abgeschaltet | −45,4 dB |
+| Zufällige Zeit- und Tiefenschwankungen abgeschaltet | −18,4 dB |
+
+Derselbe Eingriff am aufgenommenen „Ah“ aus dem Hörvergleich verringert bei 35 % den RMS-Abstand zum trockenen Signal um 6,3 dB (Alternanz aus) bzw. 1,1 dB (Zufall aus). Das sind zwei separate Eingriffe mit Wechselwirkungen. Die Werte messen weder wahrgenommene Natürlichkeit noch prozentuale Beiträge. Die bisherigen Spektraltests prüfen den aussteuerbaren Growl. Ein eigener Abnahmetest für Soul-Rasp im mittleren Bereich fehlte.
+
+**Nächster Klangversuch.** Das 1:3-Modell für den oberen Anschlag erhalten. Den unteren und mittleren Bereich getrennt entwickeln. Als erste Vergleichsvarianten (a) unregelmäßige, zeitlich begrenzte Abweichungen einzelner Pulse und (b) Änderungen ihrer Schließflanke bei stabiler mittlerer Tonhöhe testen. Mit einer gehaltenen Note und einer Soul-Phrase vergleichen, ob bei vergleichbarer Rauigkeit die Melodienote im Vordergrund bleibt, die Reibung zum Vokal gehört und auf betonten Silben plausibel einsetzen kann. Ein einzelner Sänger oder eine einzelne Aufnahme belegt keinen einheitlichen physiologischen Mechanismus für Soul-Rasp.
+
+Eine Spektralanalyse von Charley Pattons Bluesstimme unterscheidet durchgängige feine Unregelmäßigkeit von deutlich hervortretenden Subharmonischen auf einzelnen lauteren Silben. Für Soul beschreibt Heidemann bei Otis Redding raue Akzente und eine andere Färbung in leisen Passagen. Das sind Anhaltspunkte für das Design von Hörtests. [Hähnel, Abschnitt 4](https://www.hfm-weimar.de/popvoices/media/patton_charley/patton_charley.pdf) · [Heidemann, Abschnitt 3.8](https://www.mtosmt.org/issues/mto.16.22.1/mto.16.22.1.heidemann.html)
+
 ## Zielplattformen
 
 | Ziel | Artefakt | Abnahme |
