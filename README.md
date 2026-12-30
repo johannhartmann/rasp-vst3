@@ -6,6 +6,10 @@ Rasp ist ein Mono-Insert für Gesang. Ein Regler reicht vom trockenen Original �
 
 Version 0.2.0 korrigiert die Mittelstellung. In 0.1.0 entstand bereits bei 35 % ein regelmäßiges Stark-schwach-Muster, das als tiefere Pulsation hörbar war. Die aktualisierte Mitte variiert einzelne Anregungspulse unregelmäßig. Der obere Bereich führt in den tonhöhengekoppelten Growl. Auf einer trockenen Monospur mit 35 % beginnen, an einer gehaltenen Silbe auf 50 % erhöhen, dann das Ende der Skala separat hören. Beim Update verändert sich der Klang vorhandener Automationsfahrten. Plug-in- und Parameter-ID bleiben kompatibel.
 
+## Aktueller Forschungsstand
+
+Der pegelgleiche Vollklangvergleich und der Python-Renderer dokumentieren die Versuche nach Version 0.2.0. Der vierte Abschnitt des vorherigen Tiefenkorn-Vergleichs ergab die gesuchte raue Kante im isolierten Tiefenbereich. Die beiden neuen Vollklangvarianten warten auf den Hörentscheid. [Hörproben, Reproduktion und Übergabe an Codex](research/README.md)
+
 ## Zielplattformen
 
 | Ziel | CMake-Architektur | Modul im Bundle `Rasp.vst3/Contents/` | CI-Artefakt |

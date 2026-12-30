@@ -2,6 +2,10 @@
 
 **Rasp** ist ein VST3-Insert für eine einzelne, trockene Gesangsstimme. Ein automatisierbarer Regler soll eine saubere Phrase zunächst anrauen und bei Vollanschlag eine zweite, tiefere Pulsation hörbar machen. Die gesungene Melodie, Vokale und Konsonanten sollen auch dann erkennbar bleiben. Als Klangreferenz eignet sich ein zweiter Take derselben Person, in dem sie dieselbe Phrase mit natürlichem Growl singt.
 
+## Hörforschung nach Version 0.2.0
+
+Für Soul-Rasp in der Reglermitte entsteht die bisher bevorzugte tiefe Körnung durch die unregelmäßige Umverteilung von Energie zwischen vorhandenen Teiltönen. Im isolierten Tiefenbereich war die raue Kante hörbar. Im ganzen Vokal ging sie noch unter. Der neue Vergleich prüft, ob die gleiche Bewegung in benachbarten Obertönen die Kante hörbarer macht. Beide neuen Vollklangfassungen sind offline gerendert und warten auf den Hörentscheid. [Reproduzierbarer Versuch und Zeitmarken](research/README.md)
+
 ## Aktueller Regler und Signalweg (0.2.0)
 
 Der Regler steuert zwei eigenständige Bearbeitungen der geschätzten Anregung. Bis einschließlich 65 % ist ausschließlich die neue Rasp-Bearbeitung aktiv. Zwischen 65 und 98 % blendet sie kontinuierlich in den Growl über. Oberhalb davon kommt ausschließlich das ausgeprägte Growl-Modell zum Einsatz. Die Tiefe des Effekts zur trockenen Stimme folgt weiterhin dem geglätteten Reglerwert.
