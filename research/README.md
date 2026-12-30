@@ -1,5 +1,46 @@
 # Soul-Rasp im Vollklang
 
+[Rattle · melodisch und markant](RATTLE.md) mit einem
+[direkten Vergleich](../build/phrase-motion/Rattle-AB.wav) zur bisherigen Gruppenfassung.
+
+**Dritte Hörserie** mit [automatischen Akzenten](PHRASE_MOTION.md) auf neun
+Stimmen. [Hörseite mit Verläufen und A/B-Umschaltung](../build/phrase-motion/index.html).
+
+**Zweite Hörserie** mit [gezielten Akzenten und automatischer Steuerung](VOCAL_MOTION.md)
+auf sechs Stimmen. [Direkt zum Hörvergleich](../build/vocal-motion/index.html).
+
+**Erste Hörserie:** Die [CVT-informierten Offline-Versuche](CVT_EXPERIMENTS.md)
+sind umgesetzt: 36 Einstellungen auf vier menschlichen Takes, mit getrennten
+Rasp-/Growl-Parametern, Creaking, Rattle und Varianten der Einsatzhüllkurve.
+[Hörseite mit A/B-Vergleich](../build/cvt-experiments/index.html).
+[Hörprotokoll des Assistenten mit fünf verdeckten Vergleichen](CVT_HOERPROTOKOLL.md).
+Alle Hörkopien liegen bei −23 LUFS. Der VST3-DSP bleibt bis zum Hörentscheid
+unverändert; die Prüfungen bestätigen Funktion, nicht Natürlichkeit.
+
+**Neuer Arbeitsschritt:** Rasp und Growl unabhängig regelbar entwickeln und
+ausschließlich an menschlichem Gesang prüfen. Erste heruntergeladene
+Gesangskandidaten, Herkunft und offene Referenzlücken stehen in
+[references/README.md](references/README.md).
+Auch Creaking, Distortion und Rattle bleiben als eigene Optionen offen.
+[Konkrete Referenzquellen und Hörliste](references/SOURCES.md).
+Weitere DSP-Arbeit folgt erst nach Auswahl geeigneter gesungener Referenzen.
+
+**EMVD ist jetzt lokal verfügbar:** Vier Clean-/Death-Growl-Paare sind vermessen
+und als 27,8-s-Hörvergleich bei −23 LUFS vorbereitet.
+[Referenzbericht und Hördateien](references/EMVD_ANALYSIS.md).
+
+**Johanns Hörurteil:** Die EMVD-Growls sind zu extrem. Die melodische Stimme
+muss erhalten bleiben. Die acht vom Nutzer bereitgestellten Beispiele der
+[CVT-Auswahl](references/cvt/README.md) für Creaking, Distortion, Rattle und
+Growl sind vollständig auf −23 LUFS angeglichen. Die
+[Hörseite](../build/cvt-comparison/index.html) ist für den nächsten Hörentscheid bereit.
+
+**CVT-Analyse:** Alle acht Aufnahmen sind akustisch untersucht.
+[Befunde, Zeitfenster und konkrete nächste Versuche](references/cvt/ANALYSIS.md):
+phasenstabile Obertonbewegung für Rasp und schwache Modulation mit
+eigener Rate für Growl sind jetzt als Offline-Varianten verfügbar. Das sind
+Versuchshypothesen; der Echtzeit-DSP wurde dafür noch nicht geändert.
+
 **Weiter mit dem [Vollklangvergleich](listening/Rasp-Ah-Kante-im-Vollklang.wav).** Alle drei Abschnitte spielen dasselbe vollständige „Ah“ bei 48 kHz mono und rund −16,52 LUFS. Sie sind je 2,49325 s lang. Die beiden neuen Varianten wurden vor der Übergabe gerendert. Johanns Hörurteil dazu steht aus.
 
 | Start | Fassung | Hörfrage |

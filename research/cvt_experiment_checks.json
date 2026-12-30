@@ -1,0 +1,72 @@
+{
+  "individual_files": 146,
+  "entry_montages": 4,
+  "max_lufs_error": 3.396133863020623e-08,
+  "highest_true_peak_4x_dbtp": -1.8244328346542515,
+  "lpc_roundtrip_max_error": 1.3877787807814457e-16,
+  "maximum_lpc_pole": 0.9964977672524742,
+  "rejected_input_max_difference": 1.017077899498342e-06,
+  "weak_growl_min_tracker_agreement": 1.0,
+  "checks": {
+    "all_settings_digital_silence": true,
+    "raw_dry_bitidentical": true,
+    "independent_controls_superpose": true,
+    "gain_only_matching": true,
+    "originals_unchanged": true,
+    "wav_exports_reread": true
+  },
+  "javascript_syntax_checked": true,
+  "visual_browser_check": "Blocked for file protocol by browser security policy",
+  "native_vst3_changed": false,
+  "method_hashes": {
+    "cvt_experiments.py": "4ba7987ead3b657700d9f2fa80f58553d58012b48a0fef48cad37b38034400c5",
+    "render_cvt_experiments.py": "dca726b7380536dc8246893e876bc44674147ae311acdf4854927de7922be8f9"
+  },
+  "tracker_flags": [
+    {
+      "take": "ah",
+      "name": "growl_85_30",
+      "agreement": 0.34615384615384615
+    },
+    {
+      "take": "ah",
+      "name": "combo_30",
+      "agreement": 0.34615384615384615
+    },
+    {
+      "take": "ah",
+      "name": "legacy_growl",
+      "agreement": 0.016025641025641024
+    },
+    {
+      "take": "emvd_high",
+      "name": "growl_third_30",
+      "agreement": 0.46773120425815035
+    },
+    {
+      "take": "emvd_high",
+      "name": "growl_follow_30",
+      "agreement": 0.9407850964737192
+    },
+    {
+      "take": "emvd_high",
+      "name": "growl_lock_30",
+      "agreement": 0.9421157684630739
+    },
+    {
+      "take": "female",
+      "name": "growl_third_30",
+      "agreement": 0.6694915254237288
+    },
+    {
+      "take": "female",
+      "name": "growl_85_30",
+      "agreement": 0.8192090395480226
+    },
+    {
+      "take": "female",
+      "name": "combo_30",
+      "agreement": 0.8192090395480226
+    }
+  ]
+}

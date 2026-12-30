@@ -6,3 +6,6 @@ __pycache__/
 *.pyc
 .DS_Store
 .vs/
+/research/references/audio.tar.xz
+/research/references/emvd/
+/research/references/clean_female_*.mp3

@@ -1,0 +1,1001 @@
+{
+  "source": "User-supplied CVT MP3s; no assistant auditory classification",
+  "method_file": "research/analyze_cvt.py",
+  "method_sha256": "13c9d4fec0fc2cb57504d1575b3927393f258bbd05bd61f00cc846c9061101d2",
+  "method_notes": "See ANALYSIS.md. Constrained spectral hypotheses are not verified melody pitches; whole-file ACF is not a roughness ranking.",
+  "whole_file": [
+    {
+      "key": "A_Creaking_M",
+      "source_sha256": "aa633fcf2341cabac6bdbed13d36aa27723fba57d47af5aa42c8bc46b034d941",
+      "analysis_channel_1based": 2,
+      "stereo_correlation": 0.999999998426942,
+      "active_threshold_dbfs": -39.37339054347226,
+      "active_frames": 656,
+      "max_acf_p10_p50_p90": [
+        0.7199750178304862,
+        0.931549696889228,
+        0.9870254290020153
+      ],
+      "active_fraction_acf_above_0_8": 0.8125
+    },
+    {
+      "key": "A_Creaking_F",
+      "source_sha256": "7c4b54a45d1efce441bb3c4a1ff3c0a12fd9f3fb963079e77f6c289b41f6457d",
+      "analysis_channel_1based": 1,
+      "stereo_correlation": 0.9999999999960184,
+      "active_threshold_dbfs": -44.1963667294597,
+      "active_frames": 661,
+      "max_acf_p10_p50_p90": [
+        0.5749601764319887,
+        0.9175753559164921,
+        0.9782704861836387
+      ],
+      "active_fraction_acf_above_0_8": 0.7322239031770046
+    },
+    {
+      "key": "B_Distortion_M",
+      "source_sha256": "82e8313ecfa9ad2d7a4da1b1f4f8c7e7b8b160b4fa5d2ce8ac050bd18ff5065c",
+      "analysis_channel_1based": 2,
+      "stereo_correlation": 0.9999999999934625,
+      "active_threshold_dbfs": -44.40444860136218,
+      "active_frames": 590,
+      "max_acf_p10_p50_p90": [
+        0.5981735565334794,
+        0.853392554348358,
+        0.9619267200470916
+      ],
+      "active_fraction_acf_above_0_8": 0.6254237288135593
+    },
+    {
+      "key": "B_Distortion_F",
+      "source_sha256": "7f63539705a351e63f2e2ec3728e19182aa8c48c1f47dc5405c7eec0bb8ba8e6",
+      "analysis_channel_1based": 1,
+      "stereo_correlation": 1.0,
+      "active_threshold_dbfs": -45.39824021512986,
+      "active_frames": 426,
+      "max_acf_p10_p50_p90": [
+        0.26817142897732704,
+        0.48363753726723013,
+        0.7171757359182689
+      ],
+      "active_fraction_acf_above_0_8": 0.018779342723004695
+    },
+    {
+      "key": "C_Rattle_M",
+      "source_sha256": "a7d471498589c4cc2574889c0cc4ca8e0f3cebcb7de89db79e74eb22e2af10bd",
+      "analysis_channel_1based": 2,
+      "stereo_correlation": 0.9999999999908966,
+      "active_threshold_dbfs": -41.78111172637457,
+      "active_frames": 999,
+      "max_acf_p10_p50_p90": [
+        0.2780410226852386,
+        0.5585168729055455,
+        0.8702182007549447
+      ],
+      "active_fraction_acf_above_0_8": 0.16316316316316315
+    },
+    {
+      "key": "C_Rattle_F",
+      "source_sha256": "f693ff4fb079ed97210a1f1f79b532b03a38bd9bba8b6fcb3df4623b2afaf555",
+      "analysis_channel_1based": 1,
+      "stereo_correlation": 0.9999999999986188,
+      "active_threshold_dbfs": -42.31085495653174,
+      "active_frames": 632,
+      "max_acf_p10_p50_p90": [
+        0.2755849162047795,
+        0.5588063897208981,
+        0.9395348144352375
+      ],
+      "active_fraction_acf_above_0_8": 0.27531645569620256
+    },
+    {
+      "key": "D_Growl_M",
+      "source_sha256": "9fb556a3075524b01967ff791ef07c3c6efa7a6e5f7e9475e2841882787ae115",
+      "analysis_channel_1based": 1,
+      "stereo_correlation": 0.9999999999986507,
+      "active_threshold_dbfs": -43.501606792020084,
+      "active_frames": 419,
+      "max_acf_p10_p50_p90": [
+        0.3733416171086505,
+        0.6296757477935371,
+        0.8416097000885453
+      ],
+      "active_fraction_acf_above_0_8": 0.16945107398568018
+    },
+    {
+      "key": "D_Growl_F",
+      "source_sha256": "96335b4e61aaa34b3671852e7ef3518515ce17e21412ae42809541661c648c2a",
+      "analysis_channel_1based": 1,
+      "stereo_correlation": 0.9999999877447445,
+      "active_threshold_dbfs": -42.507832732714064,
+      "active_frames": 366,
+      "max_acf_p10_p50_p90": [
+        0.5854774827655075,
+        0.8655448651846922,
+        0.9734185786383958
+      ],
+      "active_fraction_acf_above_0_8": 0.6311475409836066
+    }
+  ],
+  "windows": [
+    {
+      "key": "A_Creaking_M",
+      "window_index": 0,
+      "start_s": 2.3,
+      "end_s": 2.55,
+      "carrier_search_hz": [
+        210,
+        260
+      ],
+      "candidate_carrier_hz": 234.75,
+      "carrier_status": "constrained spectral hypothesis, not verified melody pitch",
+      "harmonic_band_power_fraction": 0.929682412017498,
+      "grid_2_extra_to_carrier_db": -33.8104427076877,
+      "grid_3_extra_to_carrier_db": -30.828857898157395,
+      "adaptive_carrier_p10_p50_p90": [
+        227.4,
+        233.0,
+        236.15
+      ],
+      "adaptive_harmonic_fraction_median": 0.9872314367124231,
+      "slow_acf_peaks": [
+        {
+          "hz": 115.94202898550725,
+          "acf": 0.8435434232602431
+        },
+        {
+          "hz": 155.3398058252427,
+          "acf": 0.7522514266801139
+        },
+        {
+          "hz": 77.66990291262135,
+          "acf": 0.6975286992490108
+        }
+      ],
+      "envelope_bands": [
+        {
+          "band_hz": [
+            300,
+            1200
+          ],
+          "peak_20_150_hz": 53.7109375,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.044091754566665364
+        },
+        {
+          "band_hz": [
+            1200,
+            4000
+          ],
+          "peak_20_150_hz": 51.7578125,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.10417329325376301
+        }
+      ],
+      "strongest_spectral_peaks_hz": [
+        470.7,
+        459.23,
+        234.38,
+        452.15,
+        1416.99,
+        707.52,
+        1400.15,
+        1388.67,
+        445.8,
+        694.34,
+        1378.91,
+        225.34
+      ]
+    },
+    {
+      "key": "A_Creaking_M",
+      "window_index": 1,
+      "start_s": 6.0,
+      "end_s": 6.25,
+      "carrier_search_hz": [
+        180,
+        240
+      ],
+      "candidate_carrier_hz": 229.5,
+      "carrier_status": "constrained spectral hypothesis, not verified melody pitch",
+      "harmonic_band_power_fraction": 0.48239380553732947,
+      "grid_2_extra_to_carrier_db": -10.850582954342684,
+      "grid_3_extra_to_carrier_db": -7.139282642242197,
+      "adaptive_carrier_p10_p50_p90": [
+        209.2,
+        224.25,
+        231.65
+      ],
+      "adaptive_harmonic_fraction_median": 0.8288447691118408,
+      "slow_acf_peaks": [
+        {
+          "hz": 69.56521739130434,
+          "acf": 0.3646598396447963
+        },
+        {
+          "hz": 105.26315789473684,
+          "acf": 0.3487252924463176
+        },
+        {
+          "hz": 57.55395683453237,
+          "acf": 0.33787345241038097
+        }
+      ],
+      "envelope_bands": [
+        {
+          "band_hz": [
+            300,
+            1200
+          ],
+          "peak_20_150_hz": 114.2578125,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.141659716957896
+        },
+        {
+          "band_hz": [
+            1200,
+            4000
+          ],
+          "peak_20_150_hz": 115.478515625,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.14963411427371406
+        }
+      ],
+      "strongest_spectral_peaks_hz": [
+        691.65,
+        460.45,
+        676.51,
+        665.77,
+        622.8,
+        229.25,
+        1388.67,
+        552.73,
+        446.53,
+        580.32,
+        1457.52,
+        1369.38
+      ]
+    },
+    {
+      "key": "A_Creaking_F",
+      "window_index": 0,
+      "start_s": 1.0,
+      "end_s": 1.25,
+      "carrier_search_hz": [
+        290,
+        350
+      ],
+      "candidate_carrier_hz": 319.25,
+      "carrier_status": "constrained spectral hypothesis, not verified melody pitch",
+      "harmonic_band_power_fraction": 0.48805999026071367,
+      "grid_2_extra_to_carrier_db": -0.4509542693727406,
+      "grid_3_extra_to_carrier_db": -30.335874588510045,
+      "adaptive_carrier_p10_p50_p90": [
+        317.0,
+        318.75,
+        322.8
+      ],
+      "adaptive_harmonic_fraction_median": 0.5098533088772504,
+      "slow_acf_peaks": [
+        {
+          "hz": 160.0,
+          "acf": 0.9538959407951678
+        },
+        {
+          "hz": 80.0,
+          "acf": 0.8376575429016537
+        },
+        {
+          "hz": 53.333333333333336,
+          "acf": 0.6790736870254542
+        }
+      ],
+      "envelope_bands": [
+        {
+          "band_hz": [
+            300,
+            1200
+          ],
+          "peak_20_150_hz": 149.90234375,
+          "peak_near_search_boundary": true,
+          "modulation_rms_over_mean": 0.07525145619387541
+        },
+        {
+          "band_hz": [
+            1200,
+            4000
+          ],
+          "peak_20_150_hz": 149.90234375,
+          "peak_near_search_boundary": true,
+          "modulation_rms_over_mean": 0.14419203605147457
+        }
+      ],
+      "strongest_spectral_peaks_hz": [
+        1272.95,
+        797.36,
+        1114.75,
+        956.79,
+        639.16,
+        319.58,
+        1430.18,
+        478.76,
+        1590.09,
+        1748.78,
+        159.67,
+        1315.67
+      ]
+    },
+    {
+      "key": "B_Distortion_M",
+      "window_index": 0,
+      "start_s": 0.6,
+      "end_s": 0.85,
+      "carrier_search_hz": [
+        340,
+        390
+      ],
+      "candidate_carrier_hz": 366.5,
+      "carrier_status": "constrained spectral hypothesis, not verified melody pitch",
+      "harmonic_band_power_fraction": 0.9613795153563,
+      "grid_2_extra_to_carrier_db": -34.61216894429694,
+      "grid_3_extra_to_carrier_db": -30.153780254361816,
+      "adaptive_carrier_p10_p50_p90": [
+        364.5,
+        367.0,
+        368.0
+      ],
+      "adaptive_harmonic_fraction_median": 0.9929565025226565,
+      "slow_acf_peaks": [
+        {
+          "hz": 122.13740458015268,
+          "acf": 0.7483618222062881
+        },
+        {
+          "hz": 91.95402298850574,
+          "acf": 0.5864446419691685
+        },
+        {
+          "hz": 45.97701149425287,
+          "acf": 0.5512998177102999
+        }
+      ],
+      "envelope_bands": [
+        {
+          "band_hz": [
+            300,
+            1200
+          ],
+          "peak_20_150_hz": 125.48828125,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.017962550759288418
+        },
+        {
+          "band_hz": [
+            1200,
+            4000
+          ],
+          "peak_20_150_hz": 126.220703125,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.03620825925500743
+        }
+      ],
+      "strongest_spectral_peaks_hz": [
+        366.7,
+        733.4,
+        1100.34,
+        1467.53,
+        380.13,
+        491.94,
+        524.17,
+        450.93,
+        747.31,
+        713.87,
+        460.94,
+        1484.38
+      ]
+    },
+    {
+      "key": "B_Distortion_M",
+      "window_index": 1,
+      "start_s": 1.6,
+      "end_s": 1.85,
+      "carrier_search_hz": [
+        340,
+        390
+      ],
+      "candidate_carrier_hz": 373.5,
+      "carrier_status": "constrained spectral hypothesis, not verified melody pitch",
+      "harmonic_band_power_fraction": 0.5797106589455943,
+      "grid_2_extra_to_carrier_db": -11.065805941815734,
+      "grid_3_extra_to_carrier_db": -17.782633430312544,
+      "adaptive_carrier_p10_p50_p90": [
+        364.85,
+        368.5,
+        373.5
+      ],
+      "adaptive_harmonic_fraction_median": 0.875999139934692,
+      "slow_acf_peaks": [
+        {
+          "hz": 124.03100775193798,
+          "acf": 0.3555153739979859
+        },
+        {
+          "hz": 62.2568093385214,
+          "acf": 0.33955921513116083
+        },
+        {
+          "hz": 60.836501901140686,
+          "acf": 0.33740394947971597
+        }
+      ],
+      "envelope_bands": [
+        {
+          "band_hz": [
+            300,
+            1200
+          ],
+          "peak_20_150_hz": 20.01953125,
+          "peak_near_search_boundary": true,
+          "modulation_rms_over_mean": 0.0488446699715694
+        },
+        {
+          "band_hz": [
+            1200,
+            4000
+          ],
+          "peak_20_150_hz": 20.01953125,
+          "peak_near_search_boundary": true,
+          "modulation_rms_over_mean": 0.05276213260912804
+        }
+      ],
+      "strongest_spectral_peaks_hz": [
+        369.63,
+        743.16,
+        554.2,
+        1118.16,
+        1094.73,
+        1492.68,
+        1457.76,
+        1474.61,
+        184.81,
+        930.18,
+        1678.22,
+        1302.98
+      ]
+    },
+    {
+      "key": "B_Distortion_F",
+      "window_index": 0,
+      "start_s": 1.5,
+      "end_s": 1.75,
+      "carrier_search_hz": [
+        490,
+        570
+      ],
+      "candidate_carrier_hz": 560.0,
+      "carrier_status": "constrained spectral hypothesis, not verified melody pitch",
+      "harmonic_band_power_fraction": 0.34488714887111993,
+      "grid_2_extra_to_carrier_db": -22.48289052339119,
+      "grid_3_extra_to_carrier_db": -7.395686303356159,
+      "adaptive_carrier_p10_p50_p90": [
+        554.2,
+        561.0,
+        567.5
+      ],
+      "adaptive_harmonic_fraction_median": 0.5500790817645134,
+      "slow_acf_peaks": [
+        {
+          "hz": 140.35087719298247,
+          "acf": 0.2914211207832411
+        },
+        {
+          "hz": 93.5672514619883,
+          "acf": 0.16742240410574516
+        },
+        {
+          "hz": 43.1266846361186,
+          "acf": 0.1570638700126695
+        }
+      ],
+      "envelope_bands": [
+        {
+          "band_hz": [
+            300,
+            1200
+          ],
+          "peak_20_150_hz": 149.169921875,
+          "peak_near_search_boundary": true,
+          "modulation_rms_over_mean": 0.09473735455052076
+        },
+        {
+          "band_hz": [
+            1200,
+            4000
+          ],
+          "peak_20_150_hz": 20.01953125,
+          "peak_near_search_boundary": true,
+          "modulation_rms_over_mean": 0.07579846811913346
+        }
+      ],
+      "strongest_spectral_peaks_hz": [
+        558.84,
+        568.12,
+        1115.97,
+        1685.06,
+        739.01,
+        1701.17,
+        926.76,
+        1294.68,
+        810.06,
+        1714.6,
+        1134.77,
+        1141.11
+      ]
+    },
+    {
+      "key": "C_Rattle_M",
+      "window_index": 0,
+      "start_s": 1.7,
+      "end_s": 1.95,
+      "carrier_search_hz": [
+        300,
+        370
+      ],
+      "candidate_carrier_hz": 354.0,
+      "carrier_status": "constrained spectral hypothesis, not verified melody pitch",
+      "harmonic_band_power_fraction": 0.49819280554672574,
+      "grid_2_extra_to_carrier_db": -10.302495653167236,
+      "grid_3_extra_to_carrier_db": -15.189325790553617,
+      "adaptive_carrier_p10_p50_p90": [
+        336.2,
+        348.75,
+        356.0
+      ],
+      "adaptive_harmonic_fraction_median": 0.9173679923876673,
+      "slow_acf_peaks": [
+        {
+          "hz": 115.10791366906474,
+          "acf": 0.5242197871246105
+        },
+        {
+          "hz": 85.56149732620321,
+          "acf": 0.47611628636345715
+        },
+        {
+          "hz": 68.08510638297872,
+          "acf": 0.33059906605035744
+        }
+      ],
+      "envelope_bands": [
+        {
+          "band_hz": [
+            300,
+            1200
+          ],
+          "peak_20_150_hz": 115.478515625,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.047083039780151215
+        },
+        {
+          "band_hz": [
+            1200,
+            4000
+          ],
+          "peak_20_150_hz": 22.705078125,
+          "peak_near_search_boundary": true,
+          "modulation_rms_over_mean": 0.07351183013634165
+        }
+      ],
+      "strongest_spectral_peaks_hz": [
+        353.76,
+        674.32,
+        710.69,
+        1065.67,
+        530.76,
+        1422.12,
+        1009.77,
+        1597.17,
+        1686.52,
+        1779.54,
+        1763.67,
+        841.06
+      ]
+    },
+    {
+      "key": "C_Rattle_M",
+      "window_index": 1,
+      "start_s": 3.1,
+      "end_s": 3.35,
+      "carrier_search_hz": null,
+      "candidate_carrier_hz": null,
+      "carrier_status": "unresolved: no sufficiently clear harmonic ladder in selected window",
+      "harmonic_band_power_fraction": null,
+      "adaptive_carrier_p10_p50_p90": null,
+      "adaptive_harmonic_fraction_median": null,
+      "slow_acf_peaks": [
+        {
+          "hz": 83.7696335078534,
+          "acf": 0.37937169409731036
+        },
+        {
+          "hz": 88.39779005524862,
+          "acf": 0.3647569519406678
+        },
+        {
+          "hz": 43.01075268817204,
+          "acf": 0.28019455156784234
+        }
+      ],
+      "envelope_bands": [
+        {
+          "band_hz": [
+            300,
+            1200
+          ],
+          "peak_20_150_hz": 79.833984375,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.8910636743994622
+        },
+        {
+          "band_hz": [
+            1200,
+            4000
+          ],
+          "peak_20_150_hz": 70.80078125,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 1.170970038952802
+        }
+      ],
+      "strongest_spectral_peaks_hz": [
+        1417.24,
+        1463.13,
+        1390.87,
+        1375.73,
+        1383.06,
+        1337.65,
+        1442.87,
+        1303.47,
+        1321.53,
+        1331.05,
+        1258.06,
+        1514.4
+      ]
+    },
+    {
+      "key": "C_Rattle_F",
+      "window_index": 0,
+      "start_s": 1.1,
+      "end_s": 1.35,
+      "carrier_search_hz": [
+        450,
+        510
+      ],
+      "candidate_carrier_hz": 475.25,
+      "carrier_status": "constrained spectral hypothesis, not verified melody pitch",
+      "harmonic_band_power_fraction": 0.44297553491920316,
+      "grid_2_extra_to_carrier_db": -25.73760178815967,
+      "grid_3_extra_to_carrier_db": -20.382988413088352,
+      "adaptive_carrier_p10_p50_p90": [
+        450.5,
+        463.5,
+        475.15
+      ],
+      "adaptive_harmonic_fraction_median": 0.827941402450233,
+      "slow_acf_peaks": [
+        {
+          "hz": 156.86274509803923,
+          "acf": 0.4991157409317334
+        },
+        {
+          "hz": 116.78832116788321,
+          "acf": 0.40553296209004824
+        },
+        {
+          "hz": 93.02325581395348,
+          "acf": 0.2805803149887359
+        }
+      ],
+      "envelope_bands": [
+        {
+          "band_hz": [
+            300,
+            1200
+          ],
+          "peak_20_150_hz": 27.587890625,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.10087688437422977
+        },
+        {
+          "band_hz": [
+            1200,
+            4000
+          ],
+          "peak_20_150_hz": 20.01953125,
+          "peak_near_search_boundary": true,
+          "modulation_rms_over_mean": 0.13506804911278192
+        }
+      ],
+      "strongest_spectral_peaks_hz": [
+        466.8,
+        943.6,
+        1426.51,
+        1383.79,
+        398.44,
+        1343.75,
+        1537.11,
+        765.62,
+        1227.29,
+        1077.64,
+        1250.0,
+        1561.52
+      ]
+    },
+    {
+      "key": "C_Rattle_F",
+      "window_index": 1,
+      "start_s": 3.0,
+      "end_s": 3.25,
+      "carrier_search_hz": null,
+      "candidate_carrier_hz": null,
+      "carrier_status": "unresolved: no sufficiently clear harmonic ladder in selected window",
+      "harmonic_band_power_fraction": null,
+      "adaptive_carrier_p10_p50_p90": null,
+      "adaptive_harmonic_fraction_median": null,
+      "slow_acf_peaks": [
+        {
+          "hz": 62.745098039215684,
+          "acf": 0.11901534081699877
+        },
+        {
+          "hz": 98.76543209876543,
+          "acf": 0.11540186344339785
+        },
+        {
+          "hz": 65.57377049180327,
+          "acf": 0.10112068450306752
+        }
+      ],
+      "envelope_bands": [
+        {
+          "band_hz": [
+            300,
+            1200
+          ],
+          "peak_20_150_hz": 57.12890625,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.45692078061809105
+        },
+        {
+          "band_hz": [
+            1200,
+            4000
+          ],
+          "peak_20_150_hz": 59.814453125,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.300542082391801
+        }
+      ],
+      "strongest_spectral_peaks_hz": [
+        1251.71,
+        1306.64,
+        1292.97,
+        1175.54,
+        1279.54,
+        1193.85,
+        1366.21,
+        1440.92,
+        1346.68,
+        1429.2,
+        1553.96,
+        1139.89
+      ]
+    },
+    {
+      "key": "D_Growl_M",
+      "window_index": 0,
+      "start_s": 0.75,
+      "end_s": 1.0,
+      "carrier_search_hz": [
+        240,
+        290
+      ],
+      "candidate_carrier_hz": 267.5,
+      "carrier_status": "constrained spectral hypothesis, not verified melody pitch",
+      "harmonic_band_power_fraction": 0.6683083310550494,
+      "grid_2_extra_to_carrier_db": -21.458501500390792,
+      "grid_3_extra_to_carrier_db": -5.6736805056802195,
+      "adaptive_carrier_p10_p50_p90": [
+        262.7,
+        266.0,
+        269.3
+      ],
+      "adaptive_harmonic_fraction_median": 0.7737007790593351,
+      "slow_acf_peaks": [
+        {
+          "hz": 89.3854748603352,
+          "acf": 0.7267533019144868
+        },
+        {
+          "hz": 67.22689075630252,
+          "acf": 0.4917923573753778
+        },
+        {
+          "hz": 132.23140495867767,
+          "acf": 0.47591914656943085
+        }
+      ],
+      "envelope_bands": [
+        {
+          "band_hz": [
+            300,
+            1200
+          ],
+          "peak_20_150_hz": 86.42578125,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.16306249959490532
+        },
+        {
+          "band_hz": [
+            1200,
+            4000
+          ],
+          "peak_20_150_hz": 87.158203125,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.17697088859111312
+        }
+      ],
+      "strongest_spectral_peaks_hz": [
+        534.42,
+        266.36,
+        799.56,
+        621.09,
+        1331.79,
+        1066.16,
+        354.49,
+        1155.03,
+        1344.24,
+        1054.44,
+        1243.65,
+        886.72
+      ]
+    },
+    {
+      "key": "D_Growl_M",
+      "window_index": 1,
+      "start_s": 1.95,
+      "end_s": 2.2,
+      "carrier_search_hz": [
+        240,
+        300
+      ],
+      "candidate_carrier_hz": 284.0,
+      "carrier_status": "constrained spectral hypothesis, not verified melody pitch",
+      "harmonic_band_power_fraction": 0.6468957429456873,
+      "grid_2_extra_to_carrier_db": -21.35438411651887,
+      "grid_3_extra_to_carrier_db": -9.971594516972422,
+      "adaptive_carrier_p10_p50_p90": [
+        282.5,
+        284.5,
+        290.8
+      ],
+      "adaptive_harmonic_fraction_median": 0.7911581971386867,
+      "slow_acf_peaks": [
+        {
+          "hz": 142.85714285714286,
+          "acf": 0.46741663145404283
+        },
+        {
+          "hz": 94.67455621301775,
+          "acf": 0.44566209599738443
+        },
+        {
+          "hz": 71.11111111111111,
+          "acf": 0.37262753338237675
+        }
+      ],
+      "envelope_bands": [
+        {
+          "band_hz": [
+            300,
+            1200
+          ],
+          "peak_20_150_hz": 20.01953125,
+          "peak_near_search_boundary": true,
+          "modulation_rms_over_mean": 0.08200803642778583
+        },
+        {
+          "band_hz": [
+            1200,
+            4000
+          ],
+          "peak_20_150_hz": 80.810546875,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.14517722926019344
+        }
+      ],
+      "strongest_spectral_peaks_hz": [
+        569.09,
+        284.91,
+        1414.06,
+        1704.59,
+        586.18,
+        1505.86,
+        1749.27,
+        849.61,
+        1448.24,
+        1456.3,
+        1464.36,
+        1687.01
+      ]
+    },
+    {
+      "key": "D_Growl_F",
+      "window_index": 0,
+      "start_s": 1.8,
+      "end_s": 2.05,
+      "carrier_search_hz": [
+        380,
+        450
+      ],
+      "candidate_carrier_hz": 413.5,
+      "carrier_status": "constrained spectral hypothesis, not verified melody pitch",
+      "harmonic_band_power_fraction": 0.41545386813308355,
+      "grid_2_extra_to_carrier_db": -22.464369837203005,
+      "grid_3_extra_to_carrier_db": -15.720393469060504,
+      "adaptive_carrier_p10_p50_p90": [
+        410.0,
+        414.0,
+        433.2
+      ],
+      "adaptive_harmonic_fraction_median": 0.5493678032717986,
+      "slow_acf_peaks": [
+        {
+          "hz": 140.35087719298247,
+          "acf": 0.31831775204320506
+        },
+        {
+          "hz": 87.43169398907104,
+          "acf": 0.2763647528547141
+        },
+        {
+          "hz": 110.34482758620689,
+          "acf": 0.24049612684781663
+        }
+      ],
+      "envelope_bands": [
+        {
+          "band_hz": [
+            300,
+            1200
+          ],
+          "peak_20_150_hz": 55.6640625,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.20665039995368423
+        },
+        {
+          "band_hz": [
+            1200,
+            4000
+          ],
+          "peak_20_150_hz": 59.5703125,
+          "peak_near_search_boundary": false,
+          "modulation_rms_over_mean": 0.14881041836106493
+        }
+      ],
+      "strongest_spectral_peaks_hz": [
+        1648.19,
+        414.06,
+        1700.44,
+        826.17,
+        1757.32,
+        1588.38,
+        878.91,
+        468.26,
+        587.4,
+        526.86,
+        1297.61,
+        1239.01
+      ]
+    }
+  ]
+}

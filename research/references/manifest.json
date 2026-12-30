@@ -1,0 +1,38 @@
+[
+  {
+    "name": "clean_female_dry_chops",
+    "file": "clean_female_dry_chops.mp3",
+    "source_page": "https://freesound.org/people/f-r-a-g-i-l-e/sounds/478626/",
+    "download_url": "https://cdn.freesound.org/previews/478/478626_8466114-hq.mp3",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "quality": "Lossy public HQ preview, not original upload",
+    "listening_status": "Not yet auditioned; category based on source description",
+    "sha256": "f03bdd66f9d90179eaf69478639d394677a3b7b259ac47fe012cfda71c51069d",
+    "bytes": 545195
+  },
+  {
+    "name": "clean_female_freestyle",
+    "file": "clean_female_freestyle.mp3",
+    "source_page": "https://freesound.org/people/buggly/sounds/697384/",
+    "download_url": "https://cdn.freesound.org/previews/697/697384_9088242-hq.mp3",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "quality": "Lossy public HQ preview, not original upload",
+    "listening_status": "Not yet auditioned; category based on source description",
+    "sha256": "da869d6ba3ed070470ed0bde079747359bb2b19c255f1876202fb4da69229e06",
+    "bytes": 525792
+  },
+  {
+    "name": "clean_female_soft_melody",
+    "file": "clean_female_soft_melody.mp3",
+    "source_page": "https://freesound.org/people/buggly/sounds/752368/",
+    "download_url": "https://cdn.freesound.org/previews/752/752368_9088242-hq.mp3",
+    "license": "CC0-1.0",
+    "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "quality": "Lossy public HQ preview, not original upload",
+    "listening_status": "Not yet auditioned; category based on source description",
+    "sha256": "f937a75275e14d30b9ff056f14d42d6e66db9d43eb2c43a65536dc9bced9a619",
+    "bytes": 317664
+  }
+]

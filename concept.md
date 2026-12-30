@@ -1,8 +1,49 @@
 # Rasp – von leichter Rauigkeit zum hörbaren Growl
 
-**Rasp** ist ein VST3-Insert für eine einzelne, trockene Gesangsstimme. Ein automatisierbarer Regler soll eine saubere Phrase zunächst anrauen und bei Vollanschlag eine zweite, tiefere Pulsation hörbar machen. Die gesungene Melodie, Vokale und Konsonanten sollen auch dann erkennbar bleiben. Als Klangreferenz eignet sich ein zweiter Take derselben Person, in dem sie dieselbe Phrase mit natürlichem Growl singt.
+**Rasp** ist ein VST3-Insert für eine einzelne, trockene Gesangsstimme. Version 0.2.0 bündelt Anrauen und Growl in einem automatisierbaren Regler. Die gesungene Melodie, Vokale und Konsonanten sollen auch bei starkem Effekt erkennbar bleiben. Als Klangreferenz eignet sich ein zweiter Take derselben Person, in dem sie dieselbe Phrase mit natürlichem Growl singt.
+
+## Aktuelles Forschungsziel
+
+**Neuer Hörentscheid:** Die vier verglichenen EMVD-Death-Growls sind Johann zu extrem. Die melodische Stimme muss klar erhalten bleiben. Die nächste Referenzrunde gilt Creaking, Distortion, Rattle und melodischem CVT-Growl; EMVD dient nur noch als Beispiel der zu extremen Richtung.
+
+Rasp und Growl sollen unabhängig dosierbar werden. Creaking, Distortion und Rattle bleiben als weitere Möglichkeiten offen; die endgültige Reglerstruktur ist noch nicht entschieden. „Rasp“ bezeichnet zunächst das gesuchte Hörziel, keine festgelegte Stimmtechnik. Ausschließlich menschlichen Gesang als Referenz verwenden. Zuerst Referenzen auswählen und beurteilen, danach den DSP weiterentwickeln. Der vom Nutzer bereitgestellte EMVD-Datensatz ist entpackt; vier pegelangepasste Clean-/Death-Growl-Paare und die Grenzen ihrer Messauswertung stehen im [Referenzbericht](research/references/EMVD_ANALYSIS.md). Acht vom Nutzer bereitgestellte CVT-Beispiele für Creaking, Distortion, Rattle und Growl sind als [vollständiger Hörvergleich bei −23 LUFS](research/references/cvt/README.md) vorbereitet; der Hörentscheid steht aus.
 
 ## Hörforschung nach Version 0.2.0
+
+**Dritte Hörserie.** Die [automatische Phrasensteuerung](research/PHRASE_MOTION.md)
+setzt Rasp und Growl auf gesungene Vokale. Creaking und beide Rattle-Modelle
+bleiben einzeln hörbar. Die [Hörseite](build/phrase-motion/index.html) enthält
+neun Stimmen und die bisherigen Handfassungen, soweit vorhanden.
+
+**Aktueller Stand der zweiten Hörserie.** Die [neuen Offline-Modelle](research/VOCAL_MOTION.md)
+bearbeiten die Anregung vor der Wiederherstellung der Vokalresonanzen.
+Auf sechs Stimmen wurden feste Reglerwerte und zeitlich gezielte Rasp- und
+Growl-Akzente verglichen. Der Assistent bevorzugt die gezielten Akzente.
+Der Echtzeitpfad bleibt bei 0.2.0.
+
+**Umgesetzt als Offline-Versuchsreihe:** 36 Einstellungen auf vier menschlichen
+Takes vergleichen phasenstabile Obertonbewegung, separat dosierten Growl mit
+verschiedenen Raten, Creaking-/Rattle-Akzente und Einsatzhüllkurven. Eine zusätzliche
+Rasp-Variante erlaubt geringe Bewegung tiefer Teiltonpegel für obertonarme Stimmen.
+Alle Hörkopien sind auf −23 LUFS angeglichen. Rasp und Growl kombinieren sich
+additiv; der bestehende Echtzeit-DSP und der Host-Vertrag bleiben unverändert.
+[Hörseite, Verfahren und Prüfgrenzen](research/CVT_EXPERIMENTS.md).
+
+**Höreindruck des Assistenten.** Die Melodie bleibt meist gut erkennbar.
+Auf den Phrasen ist Rasp häufig zu schwach, bei stärkerem Growl stört das
+gleichmäßige Surren. Zuerst eine deutlichere, mit dem Vokal einsetzende
+Rauigkeit offline erproben. [Hörprotokoll und Gegenproben](research/CVT_HOERPROTOKOLL.md).
+
+**CVT-Auswertung:** Die acht bereitgestellten Beispiele zeigen abschnittsweise
+melodische Obertonraster zusammen mit zusätzlicher Zwischenstruktur. Lokale
+Growl-Hüllkurvenmaxima um 87 Hz bei einem Rasterkandidaten um 267 Hz und um
+55–60 Hz bei einem Kandidaten um 414 Hz motivieren einen Gegenversuch zur
+starren Drittelkopplung. Nächste Offline-Varianten: Rasp mit stabiler Trägerphase
+und beweglicher Obertonbalance; Growl mit schwacher Zusatzmodulation und separat
+einstellbarer Rate, zunächst ohne starken eigenen Pulszug. Rattle und Creaking
+bleiben zusätzliche Optionen. Dies sind akustische Versuchshypothesen, keine
+bestätigten anatomischen Modelle oder eigenen Hörurteile.
+[Analyse, Einschränkungen und Versuchsplan](research/references/cvt/ANALYSIS.md).
 
 Für Soul-Rasp in der Reglermitte entsteht die bisher bevorzugte tiefe Körnung durch die unregelmäßige Umverteilung von Energie zwischen vorhandenen Teiltönen. Im isolierten Tiefenbereich war die raue Kante hörbar. Im ganzen Vokal ging sie noch unter. Der neue Vergleich prüft, ob die gleiche Bewegung in benachbarten Obertönen die Kante hörbarer macht. Beide neuen Vollklangfassungen sind offline gerendert und warten auf den Hörentscheid. [Reproduzierbarer Versuch und Zeitmarken](research/README.md)
 

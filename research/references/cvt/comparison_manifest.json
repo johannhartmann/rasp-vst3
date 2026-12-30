@@ -1,0 +1,382 @@
+{
+  "target_lufs": -23.0,
+  "method": "Full decoded recordings, static gain only, original stereo/sample rate, 0.8 s gaps",
+  "source": "Complete Vocal Institute / CVT Research, user-supplied local MP3 files",
+  "listening_status": "No assistant listening verdict; audio input unavailable in this session",
+  "versions": {
+    "numpy": "2.6.0",
+    "scipy": "1.18.1",
+    "soundfile": "0.14.0",
+    "pyloudnorm": "0.2.0"
+  },
+  "rows": [
+    {
+      "key": "A_Creaking_M",
+      "label": "A",
+      "technique": "Creaking",
+      "cvt_number": 240,
+      "voice": "M",
+      "file": "CVT+M+240.mp3",
+      "source_page": "https://cvtresearch.com/description-and-sound-of-creak-creaking/",
+      "source_sha256": "aa633fcf2341cabac6bdbed13d36aa27723fba57d47af5aa42c8bc46b034d941",
+      "source_bytes": 317596,
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 421103,
+      "duration_s": 9.548820861678005,
+      "source_lufs": -15.655625581477578,
+      "source_peak_dbfs": -2.058699719960057,
+      "source_true_peak_4x_dbtp": -2.0531723449289885,
+      "samples_abs_ge_0_999": 0,
+      "gain_db": -7.344374418522422,
+      "output_file": "A_Creaking_M.wav",
+      "output_lufs": -23.000000007373785,
+      "output_true_peak_4x_dbtp": -9.397546685611356
+    },
+    {
+      "key": "A_Creaking_F",
+      "label": "A",
+      "technique": "Creaking",
+      "cvt_number": 240,
+      "voice": "F",
+      "file": "CVT+F+240.mp3",
+      "source_page": "https://cvtresearch.com/description-and-sound-of-creak-creaking/",
+      "source_sha256": "7c4b54a45d1efce441bb3c4a1ff3c0a12fd9f3fb963079e77f6c289b41f6457d",
+      "source_bytes": 299205,
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 399215,
+      "duration_s": 9.052494331065759,
+      "source_lufs": -17.25318550929267,
+      "source_peak_dbfs": -2.8410546881976924,
+      "source_true_peak_4x_dbtp": -2.755526414654119,
+      "samples_abs_ge_0_999": 0,
+      "gain_db": -5.7468144907073295,
+      "output_file": "A_Creaking_F.wav",
+      "output_lufs": -22.999999982464967,
+      "output_true_peak_4x_dbtp": -8.502341330406066
+    },
+    {
+      "key": "B_Distortion_M",
+      "label": "B",
+      "technique": "Distortion",
+      "cvt_number": 219,
+      "voice": "M",
+      "file": "CVT+M+219.mp3",
+      "source_page": "https://cvtresearch.com/effects/distortion/",
+      "source_sha256": "82e8313ecfa9ad2d7a4da1b1f4f8c7e7b8b160b4fa5d2ce8ac050bd18ff5065c",
+      "source_bytes": 270184,
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 377327,
+      "duration_s": 8.556167800453515,
+      "source_lufs": -13.58139484391029,
+      "source_peak_dbfs": -3.812278187261202,
+      "source_true_peak_4x_dbtp": -3.8024644423075458,
+      "samples_abs_ge_0_999": 0,
+      "gain_db": -9.41860515608971,
+      "output_file": "B_Distortion_M.wav",
+      "output_lufs": -23.00000001491989,
+      "output_true_peak_4x_dbtp": -13.221068533384075
+    },
+    {
+      "key": "B_Distortion_F",
+      "label": "B",
+      "technique": "Distortion",
+      "cvt_number": 219,
+      "voice": "F",
+      "file": "CVT+F+219.mp3",
+      "source_page": "https://cvtresearch.com/effects/distortion/",
+      "source_sha256": "7f63539705a351e63f2e2ec3728e19182aa8c48c1f47dc5405c7eec0bb8ba8e6",
+      "source_bytes": 223851,
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 289775,
+      "duration_s": 6.570861678004535,
+      "source_lufs": -12.822044633165829,
+      "source_peak_dbfs": -3.785766330128175,
+      "source_true_peak_4x_dbtp": -3.703817857666665,
+      "samples_abs_ge_0_999": 0,
+      "gain_db": -10.177955366834171,
+      "output_file": "B_Distortion_F.wav",
+      "output_lufs": -23.000000024687417,
+      "output_true_peak_4x_dbtp": -13.881776890579827
+    },
+    {
+      "key": "C_Rattle_M",
+      "label": "C",
+      "technique": "Rattle",
+      "cvt_number": 245,
+      "voice": "M",
+      "file": "CVT+M+245.mp3",
+      "source_page": "https://cvtresearch.com/description-and-sound-of-rattle/",
+      "source_sha256": "a7d471498589c4cc2574889c0cc4ca8e0f3cebcb7de89db79e74eb22e2af10bd",
+      "source_bytes": 482069,
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 664175,
+      "duration_s": 15.060657596371883,
+      "source_lufs": -14.317179512855198,
+      "source_peak_dbfs": -1.4102198583976797,
+      "source_true_peak_4x_dbtp": -1.2451488771436123,
+      "samples_abs_ge_0_999": 0,
+      "gain_db": -8.682820487144802,
+      "output_file": "C_Rattle_M.wav",
+      "output_lufs": -22.99999999652553,
+      "output_true_peak_4x_dbtp": -9.927970995471044
+    },
+    {
+      "key": "C_Rattle_F",
+      "label": "C",
+      "technique": "Rattle",
+      "cvt_number": 245,
+      "voice": "F",
+      "file": "CVT+F+245.mp3",
+      "source_page": "https://cvtresearch.com/description-and-sound-of-rattle/",
+      "source_sha256": "f693ff4fb079ed97210a1f1f79b532b03a38bd9bba8b6fcb3df4623b2afaf555",
+      "source_bytes": 297016,
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 400367,
+      "duration_s": 9.078616780045351,
+      "source_lufs": -13.972947415040222,
+      "source_peak_dbfs": 0.03711974193282696,
+      "source_true_peak_4x_dbtp": 0.1558284156706004,
+      "samples_abs_ge_0_999": 14,
+      "gain_db": -9.027052584959778,
+      "output_file": "C_Rattle_F.wav",
+      "output_lufs": -23.00000001456771,
+      "output_true_peak_4x_dbtp": -8.871225257345275
+    },
+    {
+      "key": "D_Growl_M",
+      "label": "D",
+      "technique": "Growl",
+      "cvt_number": 255,
+      "voice": "M",
+      "file": "CVT+M+255.mp3",
+      "source_page": "https://cvtresearch.com/description-and-sound-of-growl/",
+      "source_sha256": "9fb556a3075524b01967ff791ef07c3c6efa7a6e5f7e9475e2841882787ae115",
+      "source_bytes": 231172,
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 288623,
+      "duration_s": 6.544739229024943,
+      "source_lufs": -14.573456522651254,
+      "source_peak_dbfs": -1.9627864412608327,
+      "source_true_peak_4x_dbtp": -1.9572590662297635,
+      "samples_abs_ge_0_999": 0,
+      "gain_db": -8.521925541036877,
+      "output_file": "D_Growl_M.wav",
+      "output_lufs": -22.999999987332448,
+      "output_true_peak_4x_dbtp": -10.47918524099741
+    },
+    {
+      "key": "D_Growl_F",
+      "label": "D",
+      "technique": "Growl",
+      "cvt_number": 255,
+      "voice": "F",
+      "file": "CVT+F+255.mp3",
+      "source_page": "https://cvtresearch.com/description-and-sound-of-growl/",
+      "source_sha256": "96335b4e61aaa34b3671852e7ef3518515ce17e21412ae42809541661c648c2a",
+      "source_bytes": 235445,
+      "sample_rate": 44100,
+      "channels": 2,
+      "frames": 288623,
+      "duration_s": 6.544739229024943,
+      "source_lufs": -15.300374888951884,
+      "source_peak_dbfs": -1.572777193350183,
+      "source_true_peak_4x_dbtp": -1.5112562740334887,
+      "samples_abs_ge_0_999": 0,
+      "gain_db": -7.699625111048116,
+      "output_file": "D_Growl_F.wav",
+      "output_lufs": -23.000000016342177,
+      "output_true_peak_4x_dbtp": -9.210884306478658
+    }
+  ],
+  "timelines": {
+    "CVT_M_A-bis-D.wav": [
+      {
+        "key": "A_Creaking_M",
+        "start_s": 0.0,
+        "end_s": 9.548820861678005,
+        "start_frame": 0,
+        "frames": 421103
+      },
+      {
+        "key": "B_Distortion_M",
+        "start_s": 10.348820861678005,
+        "end_s": 18.90498866213152,
+        "start_frame": 456383,
+        "frames": 377327
+      },
+      {
+        "key": "C_Rattle_M",
+        "start_s": 19.70498866213152,
+        "end_s": 34.7656462585034,
+        "start_frame": 868990,
+        "frames": 664175
+      },
+      {
+        "key": "D_Growl_M",
+        "start_s": 35.5656462585034,
+        "end_s": 42.11038548752835,
+        "start_frame": 1568445,
+        "frames": 288623
+      }
+    ],
+    "CVT_F_A-bis-D.wav": [
+      {
+        "key": "A_Creaking_F",
+        "start_s": 0.0,
+        "end_s": 9.052494331065759,
+        "start_frame": 0,
+        "frames": 399215
+      },
+      {
+        "key": "B_Distortion_F",
+        "start_s": 9.85249433106576,
+        "end_s": 16.423356009070293,
+        "start_frame": 434495,
+        "frames": 289775
+      },
+      {
+        "key": "C_Rattle_F",
+        "start_s": 17.223356009070294,
+        "end_s": 26.301972789115645,
+        "start_frame": 759550,
+        "frames": 400367
+      },
+      {
+        "key": "D_Growl_F",
+        "start_s": 27.101972789115646,
+        "end_s": 33.64671201814059,
+        "start_frame": 1195197,
+        "frames": 288623
+      }
+    ],
+    "A_Creaking_M-dann-F.wav": [
+      {
+        "key": "A_Creaking_M",
+        "start_s": 0.0,
+        "end_s": 9.548820861678005,
+        "start_frame": 0,
+        "frames": 421103
+      },
+      {
+        "key": "A_Creaking_F",
+        "start_s": 10.348820861678005,
+        "end_s": 19.401315192743763,
+        "start_frame": 456383,
+        "frames": 399215
+      }
+    ],
+    "B_Distortion_M-dann-F.wav": [
+      {
+        "key": "B_Distortion_M",
+        "start_s": 0.0,
+        "end_s": 8.556167800453515,
+        "start_frame": 0,
+        "frames": 377327
+      },
+      {
+        "key": "B_Distortion_F",
+        "start_s": 9.356167800453514,
+        "end_s": 15.92702947845805,
+        "start_frame": 412607,
+        "frames": 289775
+      }
+    ],
+    "C_Rattle_M-dann-F.wav": [
+      {
+        "key": "C_Rattle_M",
+        "start_s": 0.0,
+        "end_s": 15.060657596371883,
+        "start_frame": 0,
+        "frames": 664175
+      },
+      {
+        "key": "C_Rattle_F",
+        "start_s": 15.860657596371881,
+        "end_s": 24.939274376417234,
+        "start_frame": 699455,
+        "frames": 400367
+      }
+    ],
+    "D_Growl_M-dann-F.wav": [
+      {
+        "key": "D_Growl_M",
+        "start_s": 0.0,
+        "end_s": 6.544739229024943,
+        "start_frame": 0,
+        "frames": 288623
+      },
+      {
+        "key": "D_Growl_F",
+        "start_s": 7.344739229024944,
+        "end_s": 13.889478458049886,
+        "start_frame": 323903,
+        "frames": 288623
+      }
+    ],
+    "CVT_Alle_A-bis-D_M-dann-F.wav": [
+      {
+        "key": "A_Creaking_M",
+        "start_s": 0.0,
+        "end_s": 9.548820861678005,
+        "start_frame": 0,
+        "frames": 421103
+      },
+      {
+        "key": "A_Creaking_F",
+        "start_s": 10.348820861678005,
+        "end_s": 19.401315192743763,
+        "start_frame": 456383,
+        "frames": 399215
+      },
+      {
+        "key": "B_Distortion_M",
+        "start_s": 20.201315192743763,
+        "end_s": 28.75748299319728,
+        "start_frame": 890878,
+        "frames": 377327
+      },
+      {
+        "key": "B_Distortion_F",
+        "start_s": 29.55748299319728,
+        "end_s": 36.128344671201816,
+        "start_frame": 1303485,
+        "frames": 289775
+      },
+      {
+        "key": "C_Rattle_M",
+        "start_s": 36.92834467120181,
+        "end_s": 51.989002267573696,
+        "start_frame": 1628540,
+        "frames": 664175
+      },
+      {
+        "key": "C_Rattle_F",
+        "start_s": 52.78900226757369,
+        "end_s": 61.867619047619044,
+        "start_frame": 2327995,
+        "frames": 400367
+      },
+      {
+        "key": "D_Growl_M",
+        "start_s": 62.66761904761905,
+        "end_s": 69.212358276644,
+        "start_frame": 2763642,
+        "frames": 288623
+      },
+      {
+        "key": "D_Growl_F",
+        "start_s": 70.012358276644,
+        "end_s": 76.55709750566893,
+        "start_frame": 3087545,
+        "frames": 288623
+      }
+    ]
+  }
+}
