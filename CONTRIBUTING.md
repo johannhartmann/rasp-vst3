@@ -1,55 +1,55 @@
-# Development and regression tests
+# Contributing to Rasp
 
-First of all [Build instructions](README.md) and the [Sound targets](concept.md) Reading. For its own contributions, MIT applies. Do not check in reference recordings, access data, private bounces or project files.
+Start with the [developer guide](docs/development.md) and [sound targets](concept.md). Contributions to the project code are under the MIT license. Keep source recordings, private renders, sessions and signing material out of Git.
 
-## Native sample on Windows x64
+Use a short branch from main. Describe what changed and how to reproduce the result. List the tests you ran and any platforms you could not check. Include level-matched listening observations for sound changes and editor screenshots for visual changes. Run the hooks before opening a pull request.
 
-The SDK is only required for validator and test host. Execute the following commands in the project root. For an existing SDK checkout, cloning and checkout are eliminated.
+## Native host on Windows x64
+
+Build the [plug-in](README.md#build-from-source) first. Use an activated development environment and run these commands from the repository root. The SDK is only needed for the test host and validator. Reuse an existing checkout at the pinned revision if available.
 
 ```powershell
 git clone --no-checkout https://github.com/steinbergmedia/vst3sdk.git build/sdk
 git -C build/sdk checkout 3cdf9ca5d1f5b1b21e0a86832aa4abe55607bd96
 git -C build/sdk submodule update --init --depth 1 base cmake pluginterfaces public.sdk
 cmake -S tests/host -B build/host -A x64 "-DVST3_SDK:PATH=$PWD/build/sdk"
-cmake --build build/host --config Release --target rasp-host validator
+cmake --build build/host --config Release --target rasp-host-tests
 $validator = (Get-ChildItem build/host -Filter validator.exe -Recurse -File | Select-Object -First 1).FullName
 $bundle = (Resolve-Path build/win/bin/Rasp.vst3).Path
 $probe = (Resolve-Path build/host/Release/rasp-host.exe).Path
 & $validator $bundle
 python scripts/check_pe.py x86_64 "$bundle/Contents/x86_64-win/Rasp.vst3" $probe $validator
-python -m pip install numpy scipy pedalboard==0.9.26
+python -m pip install numpy==2.3.5 scipy==1.17.0 pedalboard==0.9.26
 python tests/check_vst.py $bundle --host $probe --arch x86_64-win
 python tests/editor.py $bundle $probe
 python tests/check_vst.py $bundle
 ./build/win/Release/rasp-modern.exe --paced
 ```
 
-The native way requires only NumPy and SciPy. For macOS and Windows Arm the architectural variants of [CI](.github/workflows/build.yml) use them. The test host renders twice with reloaded module. He writes undelay-corrected mono Float32 including latency runoff, the state and JSON. The event file contains sample position, VST3-ID and normalized value, ascending sorted per row. If the block size is positive, the host shares the block of events. If negative, such as: `-1024` He passes the points directly to the VST3 queues in blocks of 1024 frames. The comparison checks target values from the respective offset including bypass, simultaneous changes and several points per parameter. The smoothing is in the DSP.
-
-With `RASP_MIXED_BLOCKS=1` The host changes continuously between 32, 127, 1024, 1, 93, 64, 511, 3 and 240 frames, limited by the selected maximum size. `RASP_OFFLINE=1` Sets both VST3 preparation and process calls to offline mode. `check_vst.py` sets these options only for the respective comparison runs.
+The native signal tests require NumPy and SciPy. Pedalboard provides a second host on supported platforms. For macOS and Windows Arm, see the [platform workflow](.github/workflows/platform.yml).
 
 ```text
 rasp-host Rasp.vst3 input.f32 output.f32 48000 127 events.txt -
 ```
 
-For the second pass, instead of the hyphen, a stored `output.f32.state` loaded. The sample under Windows uses with `RASP_EDITOR_TEST=1` Three additional window sizes. For continuous running, the 64-sample period is tested against the measured wall time of the DSP. The separate statement schedule_late includes the wake-up latency of the operating system. Neither measurement replaces an audio interface test.
+The host writes mono Float32 including latency and tail, plus JSON and a state file. Pass a saved `output.f32.state` instead of `-` to recall it. Each event line contains a sample offset, VST3 parameter ID and normalized value in chronological order. A positive block size splits processing at event boundaries. A negative size such as `-1024` sends multiple points per block in the VST3 queues. Compare the outputs to verify sample offsets, simultaneous changes and bypass. The DSP smooths parameter changes.
+
+`RASP_MIXED_BLOCKS=1` cycles through 32, 127, 1024, 1, 93, 64, 511, 3 and 240 frames up to the configured maximum. `RASP_OFFLINE=1` selects offline preparation and processing. The signal suite sets both options for the relevant comparisons. The Windows editor test uses `RASP_EDITOR_TEST=1` for size checks.
 
 ### Ten minutes in the Windows host
 
-The mode `--paced` Loads the VST3 once, repeats a dry mono Float32 file at 48 kHz and changes all six sound parameters per block. Only run on a computer with the local auditory samples. For the preparation of the input file, additional soundfile is required.
+Install `soundfile` and supply the local voice material for `pace_input.py`. The paced run loads the module once, loops the 48 kHz mono file and automates six controls every block.
 
 ```powershell
 python tests/pace_input.py
 & $probe $bundle build/vocals.f32 build/pace 48000 64 --paced 600
 ```
 
-`build/pace.json` It's called the loaded module. `build/pace.csv` logged block number, start deviation from the target in microseconds, time in `process()` and cycles of the thread. The latter are a diagnostic value and cannot be converted directly into time when the CPU clock is variable. `process_overruns` counts calls over 1333,33 μs. `start_late` and `finish_late` counting blocks whose start, or end already after the next setpoint limit. If exceeded, the program provides an error status. MMCSS and a high-definition Windows timer do not replace an ASIO driver. Evaluate the allocation counter of the separate DSP test independently.
+Check the loaded path in `build/pace.json`. The CSV records start deviation, processing time and thread cycles. Clock changes make cycle counts unsuitable as absolute times. At 64 frames the budget is 1,333.33 µs. Distinguish process overruns from late starts and finishes. The separate DSP allocation check and real audio driver test cover different failure modes.
 
 ### ASIO on Windows x64
 
-For the local test host, the [PortAudio header](https://github.com/PortAudio/portaudio/tree/v19.7.0/include) and the ASIO-capable PortAudio-DLL from the [Windows Wheel by sounddevice](https://python-sounddevice.readthedocs.io/en/0.5.3/installation.html). Both remain outside of Rasp and the delivery packages. The normal build without `PORTAUDIO_INCLUDE_DIR` Does not need these files.
-
-First, prepare the SDK host and the vocal file as above. Only use an actual ASIO output. The driver must support the desired block size and 48 kHz. During the test, the device may be occupied for other applications. The test host outputs only digital silence and does not open an input.
+The optional ASIO probe uses [PortAudio headers](https://github.com/PortAudio/portaudio/tree/v19.7.0/include) and the [sounddevice Windows wheel](https://python-sounddevice.readthedocs.io/en/0.5.3/installation.html). Both stay outside the plug-in. Use the SDK host and vocal file above. Replace the example driver name with a local ASIO output set to 48 kHz and the requested block size. The probe may reserve the device. It opens no input and outputs digital silence.
 
 ```powershell
 python -m pip install --only-binary=:all: --no-deps --target build/portaudio sounddevice==0.5.3
@@ -65,11 +65,9 @@ if ($LASTEXITCODE) { throw 'ASIO short probe failed' }
 & $probe $bundle build/vocals.f32 build/asio-long 48000 64 --asio 600
 ```
 
-PortAudio determines the callback size based on the driver. The host does not request a subdivision into smaller software blocks and cancels if the callback size differs. The CSV contains the distance to the previous callback, the measured time in the plug-in, the time in the test callback and the PortAudio status bits. Reported drops, not finite values, a mute internal render or exceedances of the calculation budget lead to an error status. Longer intervals between calls are counted separately. Whether an analogue output works uninterruptedly, can not be determined with the intentionally mute stream.
+The probe rejects a different callback size, dropouts, non-finite samples, silent internal renders and processing overruns. The CSV records callback intervals, processing time, total callback time and driver status. A silent stream cannot verify the analogue output.
 
-Playing with the same test host `& $probe $bundle build/vocals.f32 build/replay 48000 64 --replay 395` the first 395 seconds without audio output and without waiting times. A conspicuous block can thus be examined with identical input, automation and history. For an update test in an isolated folder `./tests/install.ps1 -Bundle $bundle -Previous build/baseline/Rasp.vst3 -Installer ./scripts/install.ps1` use them.
-
-To compare the ten minutes, create a second CSV with exactly the same input file, the same module and the same block size. The program checks modulus metadata, block sequence and runtime. Log the input hash separately.
+Replay the same input without audio or pacing to inspect a slow block with identical history. Use the same module, duration, buffer size and audio for both runs. Record the input hash separately.
 
 ```powershell
 Get-FileHash build/vocals.f32
@@ -77,9 +75,9 @@ Get-FileHash build/vocals.f32
 python tests/asio_report.py build/asio-long.csv build/replay-long.csv --frames 64 --seconds 600
 ```
 
-The two cycle queries enclose the time window of `process()`. The column `callback_us` It also includes diagnostics. `cpu_before` and `cpu_after` Report the logic processor at the two measurement points. A change is visible, an interruption on the same core remains possible. The evaluation lists the ten slowest callbacks and the calculation values at the same point in the replay. Deadline violations and reported dropouts remain errors, even if they are not repeated in the replay.
+`callback_us` includes diagnostics. The two cycle readings surround processing. `cpu_before` and `cpu_after` can reveal a migration but cannot show preemption on the same core. The report compares the slowest callbacks against replay. A missed deadline still counts if it never recurs.
 
-For the comparison on Windows with a processor group, only the test host can take CPU 0 from its processor mask. Run the second run with normal mask and the same input. The setting does not change Cubase or the plug-in. Evaluate both CSV files individually with the full replay. Contained in JSON `per_cpu` after the logical processor **ahead** the call together. The 500 μs limit is used to search for outliers. The actual deadline remains the block duration.
+On a single Windows processor group, compare normal affinity with a run excluding CPU 0 in the test host only. The report groups `per_cpu` by the processor before the call. The 500 µs outlier threshold is independent of the block deadline.
 
 ```powershell
 try {
@@ -93,7 +91,7 @@ python tests/asio_report.py build/asio-exclude0.csv build/replay-long.csv
 python tests/asio_report.py build/asio-normal.csv build/replay-long.csv
 ```
 
-For a separate control measurement with the same input, buffer size and automation preparation, the test host can start without VST3. The fixed computing task of 192 multiplications with addition per sample replaces the call of the plug-in. The wildcard `-` prevents confusion with a bundle. The result is a CSV with the column `control_us` and no modulus metadata. Record the checks separately, even if the check already misses a deadline.
+For a baseline, substitute 192 multiply-adds per sample for the plug-in. The control file has a `control_us` column and no module metadata. Keep it even if the baseline misses a deadline.
 
 ```powershell
 & $probe - build/vocals.f32 build/control 48000 64 --asio-control 600
@@ -103,21 +101,21 @@ python tests/asio_report.py build/control.csv --control
 python tests/asio_report.py build/with-plugin.csv build/replay.csv
 ```
 
-### Re-examination of audio files
+### Check audio after a non-DSP change
 
-Set `$before` and `$after` to the two unpacked bundle paths. Use the same input from `pace_input.py`. The test automates six controls every 64 samples and compares the full latency-compensated Float32 renders.
+Point `$before` and `$after` at extracted bundles. The comparison automates six controls every 64 samples and checks the latency-aligned Float32 output. Only residual differences up to 10⁻³⁶ are tolerated.
 
 ```powershell
 python tests/compare_automation.py $probe $before $after build/vocals.f32
 ```
 
-In this comparison, only deviations up to 10⁻³⁶ are considered as rounding residues of the decaying filters. For intended sound changes, a new auditory comparison is necessary.
+For existing blind pairs, run `python tests/recheck_listening.py $bundle $probe build/listen092 build/recheck095.json` with your actual source directory and a fresh output path. This verifies hashes and compares level-matched samples against the PCM24 renders. Make fresh pairs after intentional changes to the sound.
 
-After editor or packaging changes, run `python tests/recheck_listening.py $bundle $probe build/listen092 build/recheck095.json` with a fresh report path. The script checks source and render hashes, preserves the blind assignments and compares every output sample after level matching to the original PCM24 renders. Create new pairs for intentional changes in sound.
+For an isolated installation test use `./tests/install.ps1 -Bundle $bundle -Previous build/baseline/Rasp.vst3 -Installer ./scripts/install.ps1`.
 
 ### Release order
 
-For Windows comparison, provide a short mono Float32 file and an empty event file. Each variant keeps the same module loaded, generates 256 instances consecutively, and measures the private memory of the host process every 16 passes. The line −1 stands for the time after release of the module.
+The Windows lifetime probe repeatedly creates 256 instances in one loaded module. It samples private memory every 16 iterations and once after unloading (row −1).
 
 ```powershell
 python -c "from pathlib import Path; p=Path('build'); (p/'short.f32').write_bytes((p/'vocals.f32').read_bytes()[:4096*4]); (p/'empty.txt').touch()"
@@ -133,13 +131,13 @@ try {
 Get-FileHash build/sdk.f32,build/controller-first.f32
 ```
 
-In the local measurement of 0.9.1 with 4.096 samples of the sung Ah, there were 256 DPF hints to the edit controller with the normal release order of the Steinberg provider. If the host held the component until after the controller release, there was none. The last renders of both orders were byte-like. With SDK release order, host private bytes were 1,839,104 at baseline, 2,125,824 after 256 instances and 1,343,488 after unload. In the second round, it was 1,802,240, 1,949,696 and 1,380,352. The DPF adapter is in `terminate` the DSP instance is free and holds the component frame back when the controller reference is open until the factory is dismantled. This explains the warning of this SDK host. A causal connection with the individual hanger when terminating Cubase with 0.2.0 is not proven.
+With 0.9.1 and 4,096 samples of the sung Ah, SDK release order produced 256 DPF controller warnings. Controller-first release produced none. The last renders were byte-identical. Private bytes at baseline, after 256 instances and after unload were 1,839,104 / 2,125,824 / 1,343,488 and 1,802,240 / 1,949,696 / 1,380,352 respectively. DPF releases the DSP at termination but retains the component wrapper while the controller reference is open. The earlier Cubase shutdown hang with 0.2.0 remains unexplained.
 
 ## Listening
 
-with locally available [Phrases](research/PHRASE_MOTION.md) and the two of them [Rattle colours](research/RATTLE.md) Producer `python tests/listen.py $bundle $probe` under `build/listen` randomly arranged A/B pairs. In addition, Soundfile and Pyloudnorm are required. A common loudness adjustment is carried out per pair with a four-fold peak test. For listening `build/listen/index.html` Open locally and click on “Resolve” after the comparison. `python tests/listen_page.py` Update the page from the existing pairs. The recordings remain local.
+With local [phrases](research/PHRASE_MOTION.md) and [Rattle references](research/RATTLE.md), install SoundFile and pyloudnorm and run `python tests/listen.py $bundle $probe`. Open `build/listen/index.html` locally and reveal the randomized pairs after listening. The generator matches loudness and checks peaks at 4× oversampling. Rebuild the page with `python tests/listen_page.py`.
 
-For the three additional EMVD phrases and the original nine voices with dry comparison and pitch estimation markers in the local key:
+For nine calibration voices and three held-out EMVD phrases, use a fresh output directory and keep the assignment key with it.
 
 ```powershell
 python -m pip install -r research/requirements-analysis.txt
@@ -148,13 +146,13 @@ python tests/holdout.py $bundle $probe --out build/audition
 python tests/voice_metrics.py build/limits091.json --compare build/audition
 ```
 
-The list of issues must be new. With `--held-only` Only the three additional voices will be issued. In `index.html` When listening to A or B, the time location, the criterion and a comment can be recorded. Before closing, back up the notes as a JSON file. The assignment is random and bound to the respective output directory. The fields `pitch.spots` in the local keys mark deviations over 50 cents in valid estimates. `lost` counts separately the digits with no longer reliably measurable pitch.
+Use `--held-only` with `holdout.py` for the three additional voices. Export timestamped notes as JSON before closing the page. In the local keys, `pitch.spots` marks estimates over 50 cents away and `lost` counts unreliable estimates separately.
 
-The calibration writes one-time per effect minimum and maximum from the nine previous offline references. It does not take into account either the plug-in or the three new takes. Measurements are carried out in tuned, approximately stationary 80 ms windows up to 2.8 kHz. The partials comprise ±18 Hz by multiples of the estimated root tone. For the additional movement, the energy 32 to 95 Hz of the respective next partial is detected after subtraction of a constantly scaled original voice. Both dB values relate to the partial energy of the dry input. Marked outside the observed areas `voice_metrics.json` the verification body. This is a listening guide and not evidence of a mistake.
+Calibration uses the nine offline references alone. It estimates partial energy within ±18 Hz of harmonics up to 2.8 kHz in stable 80 ms windows. After subtracting a scaled dry voice, the test measures energy 32–95 Hz from the nearest partial. Both measurements use dry partial energy as the reference. Outliers in `voice_metrics.json` identify passages worth listening to.
 
-## Analysis and foresight
+## Isolated variants
 
-The isolated test requires the local comparative material. It generates a private header variant only in the build directory. The comparison files are aligned with the dry entrance.
+This comparison needs the local reference material. It generates a temporary header in the build tree and aligns output with the dry signal.
 
 ```powershell
 cmake -S tests/variants -B build/variants -A x64
@@ -162,12 +160,6 @@ cmake --build build/variants --config Release
 python tests/variants/measure.py build/variants/Release/variants.exe
 ```
 
-## Error report
+## Reporting a problem
 
-- Operating system, CPU and host architecture, DAW version, plug-in version, module path and checksum
-- Sampling rate, block size, bus occupancy and control values
-- New or loaded from an old project, smallest reproducible sequence of steps
-- Expectation, observation, exact time point, output of CTest and Validator
-- In the case of misfires, indicate additional real-time measurement and loading.
-
-Before making a change, reproduce the error in a copy and complete a repeatable test.
+Use the [bug report template](.github/ISSUE_TEMPLATE/bug_report.md). Reproduce the problem in a project copy and add a repeatable regression test when possible.

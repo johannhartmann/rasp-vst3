@@ -1,8 +1,38 @@
 # Rasp VST3
 
+<!-- web -->
+[![Build and verify Rasp](https://github.com/johannhartmann/rasp-vst3/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/johannhartmann/rasp-vst3/actions/workflows/build.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-346650)](LICENSE)
+
+[Installation](#windows) · [Controls](#controls) · [Build](#build-from-source) · [Development](docs/development.md) · [Changelog](CHANGELOG.md)
+<!-- /web -->
+
 Rasp adds grain and a lower rolling texture to a dry, monophonic vocal. Look for **Rasp** by **Rasp Audio** in your host. The faceplate reads **Throat Riot**.
 
-![Throat Riot controls](plugin/rasp.jpeg)
+<!-- web -->
+![Rasp editor with the 40-a-Day Smoker preset, 35% Rasp and Melodic character](docs/screenshots/default.png)
+
+## First take
+
+1. Insert Rasp on a **mono vocal track** before reverb and delay. Start with the default 35% Rasp.
+2. Hold a vowel. Turn Rasp down and raise Growl until you hear a second pulse under the note.
+3. Add Creaking for the starts and ends of notes. Try Rattle on longer vowels and switch between Melodic and Striking.
+
+Rasp reports 96 samples of latency at 48 kHz (2 ms). Compare at matched loudness with host bypass.
+
+## Downloads
+
+Use [Releases](https://github.com/johannhartmann/rasp-vst3/releases) for signed packages when available. Until then, [build locally](#build-from-source). Actions artifacts are unsigned test builds.
+
+| Platform | VST3 package |
+|---|---|
+| Windows | One bundle with x64, ARM64 and Arm64EC modules |
+| macOS | Universal Apple Silicon and Intel bundle |
+
+### macOS
+
+Run the signed PKG to install under `/Library/Audio/Plug-Ins/VST3/`. For a local build, copy `build/mac/bin/Rasp.vst3` to `~/Library/Audio/Plug-Ins/VST3/` with the host closed. Keep one copy. Restart the host and rescan.
+<!-- /web -->
 
 ## Windows
 
@@ -16,7 +46,7 @@ Extract the ZIP. With the host closed, copy the **entire** `Rasp.vst3` folder to
 
 For updates, close all hosts and back up the old bundle outside the search paths. From the extracted ZIP, run `./scripts/install.ps1 -Bundle ./Rasp.vst3`. Add `-Update` to back up the old version under `%LOCALAPPDATA%\Rasp\Backups`. To uninstall, close the host and move the bundle out of the scan path. To roll back, restore the previous bundle and open a backup of your original project.
 
-See WINDOWS.md for hardware results. Start with at least 128 samples at 48 kHz on the test PC. In a previous 128-sample run the plug-in met its deadline but one host callback ran late. Two 64-sample runs gave different results. Native Windows Arm and macOS release testing is still pending.
+See [WINDOWS.md](WINDOWS.md) for hardware results. Start with at least 128 samples at 48 kHz on the test PC. In a previous 128-sample run the plug-in met its deadline but one host callback ran late. Two 64-sample runs gave different results. Native Windows Arm and macOS release testing is still pending.
 
 ## Controls
 
@@ -29,6 +59,15 @@ See WINDOWS.md for hardware results. Start with at least 128 samples at 48 kHz o
 | Rattle | 0% | Groups of pulses on sustained vowels |
 | Rattle Character | Melodic | Striking emphasizes the pulses (formerly Bold) |
 
+<!-- web -->
+<details>
+<summary>See the compact editor with Striking selected</summary>
+
+![Custom settings with 75.8% Growl, 48.9% Creaking and 65.4% Rattle](docs/screenshots/controls.png)
+
+</details>
+<!-- /web -->
+
 Drag vertically and hold Shift for fine adjustment. Double-click to reset. With keyboard focus, press Tab to move, use the arrows or type a percentage and press Enter. Some hosts reserve keyboard shortcuts. Drag the bottom-right handle to resize the editor at a fixed 16∶9 ratio.
 
 IN shows the mono input. The outer arcs show active modulation. Watch output levels in the host when combining strong settings. Set all four textures to zero for the latency-aligned dry signal, or use host bypass.
@@ -38,6 +77,8 @@ Browse presets with the arrows. SAVE creates a numbered file in `%APPDATA%\Rasp\
 **Legacy projects** reopen in Rasp 0.2 mode, which blends Rasp into Growl above 65%. Stop playback and save a copy before switching. Switching changes the response to automation and resets the additional controls.
 
 ## Build from source
+
+For hook setup and the native test host, see the [developer guide](docs/development.md).
 
 Use Git, C++17 and CMake 3.25 or newer. Windows requires Visual Studio with Desktop C++ and the matching SDK. CMake fetches pinned DPF and Pugl sources. Windows packaging and PE tests also need `python -m pip install pefile==2024.8.26`.
 
@@ -57,7 +98,7 @@ ctest --test-dir build/mac --output-on-failure
 lipo build/mac/bin/Rasp.vst3/Contents/MacOS/Rasp -archs
 ```
 
-## Verification and release
+## Project documentation
 
 See the [contributor guide](CONTRIBUTING.md), [release process](RELEASE.md), [Windows test history](WINDOWS.md), [CI workflow](.github/workflows/build.yml), [implementation plan](concept.md), [research](research/PHRASE_MOTION.md) and [changelog](CHANGELOG.md).
 

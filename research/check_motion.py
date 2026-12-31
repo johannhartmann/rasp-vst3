@@ -1,6 +1,5 @@
 """Check the sung partials at the dry pitch, independently of octave tracking."""
 import json
-from pathlib import Path
 import numpy as np
 from scipy import signal
 import soundfile as sf

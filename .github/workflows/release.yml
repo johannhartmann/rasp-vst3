@@ -1,0 +1,72 @@
+name: Prepare release
+on:
+  push:
+    tags: ['v*.*.*']
+
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a matching tag on main
+        run: |
+          python3 scripts/release_info.py --tag "$GITHUB_REF_NAME"
+          git merge-base --is-ancestor HEAD origin/main
+
+  verify:
+    needs: candidate
+    uses: ./.github/workflows/build.yml
+
+  draft:
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    environment: release
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Rasp-Windows-combined
+          path: candidate/windows
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: Rasp-macOS-arm64
+          path: candidate/mac
+      - name: Record the exact inputs for offline signing
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 scripts/release_info.py --tag "$GITHUB_REF_NAME" > notes.md
+          base="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          printf '\n[Source](%s/tree/%s) · [Installation](%s/blob/%s/README.md) · [License](%s/blob/%s/LICENSE)\n' \
+            "$base" "$GITHUB_SHA" "$base" "$GITHUB_SHA" "$base" "$GITHUB_SHA" >> notes.md
+          (cd candidate/windows && sha256sum --check SHA256SUMS)
+          version=${GITHUB_REF_NAME#v}
+          {
+            echo '### Inputs for offline signing'
+            echo '```'
+            (cd candidate/windows && sha256sum "Rasp-$version-Windows-unsigned.zip")
+            (cd candidate/mac && sha256sum Rasp-macOS-arm64.zip)
+            echo '```'
+            echo "Follow [the release checklist]($base/blob/$GITHUB_SHA/RELEASE.md) before publishing."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Create an unpublished draft without unsigned assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
+            --title "Rasp ${GITHUB_REF_NAME#v}" --notes-file notes.md

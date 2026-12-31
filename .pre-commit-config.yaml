@@ -1,0 +1,45 @@
+minimum_pre_commit_version: '4.0.0'
+repos:
+  - repo: local
+    hooks:
+      - id: ruff
+        name: Lint Python
+        language: python
+        additional_dependencies: [ruff==0.14.14]
+        entry: ruff check --select E9,F
+        types: [python]
+      - id: check-yaml
+        name: Validate YAML
+        language: python
+        additional_dependencies: &checks [pre-commit-hooks==6.0.0]
+        entry: check-yaml
+        types: [yaml]
+      - id: check-json
+        name: Validate JSON
+        language: python
+        additional_dependencies: *checks
+        entry: check-json
+        types: [json]
+      - id: check-merge-conflict
+        name: Check for merge markers
+        language: pygrep
+        entry: '^(<{7} |>{7} |={7}$|\|{7} )'
+        types: [text]
+      - id: detect-private-key
+        name: Check for private keys
+        language: python
+        additional_dependencies: *checks
+        entry: detect-private-key
+        types: [text]
+      - id: private-files
+        name: Keep credentials, recordings and host projects local
+        language: fail
+        entry: Remove private material from the commit.
+        files: '(?i)\.(pfx|p12|p8|pem|key|mobileprovision|cpr|wav|flac|aiff?|m4a|mp3|ogg|opus|zip|xz|vst3|pkg)$'
+        exclude: '^(examples/(input/ahh|Rasp-0\.1-vs-0\.2|Rasp-Listening-Comparison)|research/listening/Rasp-(Ah-(Edge-and-Body|Full-Edge|Low-Grain|Vocal-Texture)|Diagnostic-Ah-50))\.wav$'
+      - id: release-metadata
+        name: Match CMake version and changelog
+        language: python
+        entry: python scripts/release_info.py
+        pass_filenames: false
+        files: '^(CMakeLists\.txt|CHANGELOG\.md|scripts/release_info\.py)$'

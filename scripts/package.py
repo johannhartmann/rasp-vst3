@@ -59,7 +59,8 @@ with ZipFile(archive,'x',ZIP_DEFLATED) as z:
         if path.is_file():
             z.write(path,path.relative_to(args.out))
     readme = (root/'README.md').read_text(encoding='utf-8')
-    readme = readme.split('## Build from source')[0].replace('](plugin/', '](Rasp.vst3/Contents/Resources/')
+    readme = readme.split('## Build from source')[0]
+    readme = re.sub(r'<!-- web -->.*?<!-- /web -->\n+', '', readme, flags=re.S)
     targets = 'x64, ARM64 and Arm64EC' if args.arm64 else 'x64'
     status = 'signed with Authenticode' if signing else 'unsigned'
     readme,count = re.subn(r'<!-- package-info -->.*?<!-- /package-info -->',

@@ -1,5 +1,6 @@
 """Verify the ZIP includes only the expected binaries, notices and documentation."""
 import argparse
+import re
 from hashlib import sha256
 from pathlib import Path
 import shutil
@@ -37,8 +38,15 @@ def verify_zip(archive, sources):
                 source=sources['x86_64']/name.removeprefix('Rasp.vst3/')
             elif name in ('README.md','WINDOWS.md','CHANGELOG.md'):
                 # The test report and changelog may advance after packaging.
-                if not z.read(name).decode('utf-8').strip():
+                doc = z.read(name).decode('utf-8')
+                if not doc.strip():
                     raise ValueError(f'Empty documentation {name}')
+                if name == 'README.md':
+                    if '<!--' in doc or '## Windows' not in doc or '## Controls' not in doc:
+                        raise ValueError('Incomplete packaged README')
+                    for link in re.findall(r'\]\(([^)]+)\)', doc):
+                        if not link.startswith('https://') and link not in files:
+                            raise ValueError(f'Broken packaged README link: {link}')
                 continue
             else:
                 source=ROOT/name

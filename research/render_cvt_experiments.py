@@ -2,7 +2,6 @@
 import csv
 from dataclasses import asdict
 import hashlib
-import html
 import importlib.metadata
 import json
 from pathlib import Path

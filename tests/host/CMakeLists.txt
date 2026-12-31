@@ -1,5 +1,9 @@
 cmake_minimum_required(VERSION 3.25)
 project(RaspHost LANGUAGES C CXX)
+if(APPLE)
+    # SDK targets already contain Objective-C++ sources.
+    enable_language(OBJCXX)
+endif()
 get_filename_component(sdk "${VST3_SDK}" ABSOLUTE)
 set(SMTG_ENABLE_VSTGUI_SUPPORT OFF CACHE BOOL "")
 set(SMTG_ENABLE_VST3_HOSTING_EXAMPLES OFF CACHE BOOL "")
@@ -23,10 +27,12 @@ if(WIN32)
         target_compile_definitions(rasp-host PRIVATE EXPECT_EC)
     endif()
 elseif(APPLE)
-    enable_language(OBJCXX)
     target_sources(rasp-host PRIVATE "${host}/module_mac.mm")
     set_source_files_properties("${host}/module_mac.mm" PROPERTIES COMPILE_FLAGS "-fobjc-arc")
     target_link_libraries(rasp-host PRIVATE "-framework Cocoa")
 else()
     target_sources(rasp-host PRIVATE "${host}/module_linux.cpp")
 endif()
+
+# The Visual Studio solution omits standalone targets in EXCLUDE_FROM_ALL.
+add_custom_target(rasp-host-tests DEPENDS rasp-host validator)
