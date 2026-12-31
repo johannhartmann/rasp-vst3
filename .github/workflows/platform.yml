@@ -42,7 +42,7 @@ jobs:
         run: |
           test "$(uname -m)" = "$ARCH"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-      - run: cmake --build build --config Release --parallel 3 --target throat-riot-vst3 throat-riot-dsp-check throat-riot-modern
+      - run: cmake --build build --config Release --parallel 3 --target throat-riot-vst3 throat-riot-dsp-check throat-riot-modern throat-riot-source
       - run: python scripts/check_resources.py build/bin/throat-riot.vst3
       - if: runner.os == 'Windows' && matrix.arch == 'x86_64'
         run: python tests/check_package.py build/bin/throat-riot.vst3
