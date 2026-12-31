@@ -133,8 +133,53 @@ def vowel_ripple(samples, rate, band):
     return np.std(ripple[300:-300]) / np.mean(envelope[300:-300])
 
 
+def held_note_stats(signal, original):
+    """Only for the bundled 167 Hz Ah and its controls at 48 kHz."""
+    def windows(y):
+        return np.lib.stride_tricks.sliding_window_view(resample_poly(y.astype(float), 1, 4), 600)[::120]
+
+    frames, dry = windows(signal), windows(original)
+    longest = run = triple_run = doubled = 0
+    for frame in frames:
+        ref, search = frame[:340], frame[60:585]
+        energy = np.cumsum(np.r_[0., search**2])
+        norm = np.sqrt(np.dot(ref, ref) * (energy[340:] - energy[:-340]))
+        corr = np.correlate(search, ref) / np.maximum(norm, 1.e-15)
+        low = corr[70:101].max() > corr[:23].max() + .02
+        doubled += int(low)
+        run = run+1 if low else 0
+        triple_run = triple_run+1 if corr[136:].max() > corr[:23].max()+.02 else 0
+        longest = max(longest, run, triple_run)
+    # Estimate the local carrier from the *dry* recording. Measure how much
+    # wet power remains near its partials, even when a pitch tracker flips.
+    def spectrum(x):
+        return abs(np.fft.rfft(x*np.hanning(600), n=2048))**2
+    hz = np.fft.rfftfreq(2048, 1/12000)
+    band = (hz > 140) & (hz < 195)
+    f0 = hz[band][spectrum(dry)[:, band].argmax(axis=1), None]
+    power = spectrum(frames)
+    lines = (hz > 100) & (abs(hz-np.round(hz/f0)*f0) < 32)
+    carrier = (power*lines).sum(axis=1) / np.maximum(power.sum(axis=1), 1.e-16)
+    return doubled, len(frames), longest*10, float(np.median(carrier))
+
+
+def check_lock_controls():
+    # A continuous half-rate tremolo must fail, even though its dry
+    # harmonics survive. A short catch is allowed (#14).
+    x = vowel(48000, 167)
+    wobble = .84*np.sin(np.arange(len(x))*np.pi*167/48000)
+    assert held_note_stats(x*(1+wobble), x)[2] > 350
+    third = .84*np.sin(np.arange(len(x))*2*np.pi*167/(3*48000))
+    assert held_note_stats(x*(1+third), x)[2] > 350
+    assert held_note_stats(x, x)[2] == 0
+    wobble[4800:] = 0
+    assert held_note_stats(x*(1+wobble), x)[2] <= 150
+    assert held_note_stats(vowel(48000, 83.5), x)[3] < .50
+
+
 def check_sung_vowel(bundle):
     """Keep the original Ah audible under a substantial, irregular texture."""
+    check_lock_controls()
     rate, dry = wavfile.read(Path(__file__).resolve().parents[1]/'examples/input/ahh.wav')
     assert rate == 48000 and dry.ndim == 1
     for name, controls, floor in [('Rasp', [1], .18), ('Growl', [0,1], .16),
@@ -153,20 +198,51 @@ def check_sung_vowel(bundle):
             upper = vowel_ripple(wet, rate, [2000, 3800])
             assert upper > 3 * low, (name, 'excessive low pulsation', low, upper)
 
-        # This specific singer holds about 167 Hz. At 12 kHz compare peaks
-        # near one period (60..82 samples) and two (130..160) every 10 ms.
-        # A stronger two-cycle pattern can make the octave below take over.
-        voice = resample_poly(wet.astype(float), 1, 4)
-        frames = np.lib.stride_tricks.sliding_window_view(voice, 600)[::120]
-        doubled = 0
-        for frame in frames:
-            ref, search = frame[:340], frame[60:500]
-            energy = np.cumsum(np.r_[0., search**2])
-            norm = np.sqrt(np.dot(ref, ref) * (energy[340:] - energy[:-340]))
-            corr = np.correlate(search, ref) / np.maximum(norm, 1.e-15)
-            doubled += corr[70:].max() > corr[:23].max() + .02
-        print(name, 'Ah texture', round(float(strength), 3), 'double-period frames', doubled, '/', len(frames))
-        assert doubled < .10 * len(frames), (name, 'persistent octave below', doubled)
+        doubled, count, lock_ms, carrier = held_note_stats(wet, dry)
+        print(name, 'Ah texture', round(float(strength), 3), 'double-period frames', doubled, '/',
+              count, 'longest ms', lock_ms, 'carrier', round(carrier, 3))
+        if name in ('Rasp', 'Growl'):
+            # Full depth may briefly alternate on consecutive cycles. Fail a
+            # sustained lower note or loss of the dry harmonic ladder (#3, #14).
+            # Independent of the matched listening decision in #9. A 350 ms
+            # run spans more than two 150 ms contacts. Keep at least half the
+            # median frame power within 32 Hz of the dry harmonics.
+            assert lock_ms <= 350 and carrier >= .50, (name, lock_ms, carrier)
+        else:
+            assert doubled < .10 * count, (name, 'persistent octave below', doubled)
+
+
+def check_wide(bundle):
+    """Additional checks for the experimental 24 kHz core only (#10, #14)."""
+    original_rate, source = wavfile.read(Path(__file__).resolve().parents[1]/'examples/input/ahh.wav')
+    for rate in (44100, 48000, 96000):
+        x = resample_poly(source, rate, original_rate).astype('f')
+        hz = np.fft.rfftfreq(len(x), 1/rate)
+        def band(samples, lo, hi):
+            power = abs(np.fft.rfft(samples*np.hanning(len(samples))))**2
+            return power[(hz >= lo) & (hz < hi)].sum()
+        for controls in ([1], [0, 1]):
+            delta = render(bundle, x, rate, 0, modern=controls)-x
+            below, above = [(band(delta, lo, hi)/band(x, lo, hi))
+                            for lo, hi in ((4000, 5000), (5300, 6300))]
+            step = db_ratio(above, below)
+            image = db_ratio(band(delta, 14500, 20000), band(delta, 100, 10000))
+            print(rate, controls, "5 kHz step and image dB", round(step, 1), round(image, 1))
+            # The first threshold catches a return to the old 5 kHz cutoff.
+            # The second detects strong upsampling images, not all aliasing.
+            assert -6 < step < 9 and image < -60, (rate, controls, step, image)
+        for pitch in (156, 233):
+            dry = vowel(rate, pitch)
+            wet = render(bundle, dry, rate, 0, modern=[0, 1])
+            body = sosfilt(butter(4, [300, 1200], fs=rate, btype="bandpass", output="sos"), wet)
+            envelope = abs(hilbert(body))[rate//4:-rate//4]
+            freq = np.fft.rfftfreq(len(envelope), 1/rate)
+            spectrum = abs(np.fft.rfft((envelope-envelope.mean())*np.hanning(len(envelope))))
+            region = (freq > 30) & (freq < 120)
+            peak = freq[region][spectrum[region].argmax()]
+            ripple = vowel_ripple(wet, rate, [300, 1200])
+            print(rate, pitch, "body modulation", peak, ripple)
+            assert 53 <= peak <= 92 and ripple > .10, (rate, pitch, peak, ripple)
 
 
 def check_modern(bundle):
@@ -386,11 +462,14 @@ if __name__ == '__main__':
     parser.add_argument('bundle', type=Path, help='Path to a VST3 bundle built for this computer')
     parser.add_argument('--host',type=Path)
     parser.add_argument('--arch')
+    parser.add_argument('--vocal-model', action='store_true', help='Check wide-band response and Growl rate')
     args=parser.parse_args()
     HOST=args.host.resolve() if args.host else None
     ARCH=args.arch
     plugin_path=args.bundle.resolve() if HOST else pedalboard_path(args.bundle.resolve())
     print(f'Rendering through {plugin_path}', flush=True)
     check_sung_vowel(plugin_path)
+    if args.vocal_model:
+        check_wide(plugin_path)
     check_modern(plugin_path)
     check(plugin_path)

@@ -1,6 +1,7 @@
 #pragma once
 #include "Controls.h"
 #include "VocalTract.h"
+#include "Source.h"
 #include <cstdint>
 
 namespace throat_riot {
@@ -29,7 +30,8 @@ struct CreakAccent {
 
 // Causal version of vocal_motion, phrase_motion and rattle_motion.
 // All oscillators modulate the input or its LPC residual. None feed audio directly.
-class Motion {
+template<int Order>
+class MotionModel {
     static constexpr float tau = 6.28318530718f;
     static float s(float x) noexcept {
         x = std::clamp(x, 0.f, 1.f);
@@ -86,25 +88,14 @@ class Motion {
             ++index;
         }
     };
-    struct Synthesis {
-        std::array<float, 15> memory{};
-        float de = 0, lp = 0;
-        float run(float delta, const std::array<float,14>& k, float cut, float weight) noexcept {
-            for (int i=13; i>=0; --i) {
-                delta -= k[i]*memory[i];
-                memory[i+1] = memory[i]+k[i]*delta;
-            }
-            memory[0] = delta;
-            de = delta + .78f*de;
-            return de - weight*follow(lp,de,cut);
-        }
-    };
     struct History {
         CreakAccent contact;
         Pulses pulses;
         Noise wide, fast, breath, grit, fleck, grain, drift, flutter;
         uint32_t seed = 0x7c11dd29;
-        float lastCycle=0, roll=0, divisor=3;
+        Source source;
+        uint32_t turbulence=0xcfe8e295u;
+        float lastCycle=0;
         float growlLow=0, constriction=0, pressure=0, contactLoad=0, engagement=0, recovery=0;
         bool engaged=false;
         float pulse = 0, age = 0, gap = 1;
@@ -114,12 +105,16 @@ class Motion {
         float intensity=0, effort=0, interval=1;
         float closure=0, growlPower=0, raspPower=0, creakPower=0, rattlePower=0;
         bool hadRasp=false, hadGrowl=false, hadCreak=false, hadRattle=false;
-        Synthesis rasp, growl, growlGrain, creak, rattle;
+        Synthesis<Order> rasp, growl, growlGrain, creak, rattle;
     } h;
     float dt{}, slew{}, cut{}, low{}, mid{}, bright{}, energySpeed{};
     Values knob{};
 public:
+    Model model;
     VocalTract tract;
+#ifdef THROAT_RIOT_TRACE
+    const auto& history() const noexcept { return h; }
+#endif
     float activeRasp = 0, activeGrowl = 0;
     void prepare(float rate) noexcept {
         tract.prepare(rate);
@@ -133,12 +128,12 @@ public:
         energySpeed = pole(10);
         reset();
     }
-    void reset() noexcept { tract.reset(); h = {}; knob = {}; activeRasp = activeGrowl = 0; }
+    void reset() noexcept { tract.reset(); h = {}; h.source.prepare(dt); knob = {}; activeRasp = activeGrowl = 0; }
 
     template<class Ring>
     float run(const Values& target, float gate, float period, float cycle,
               float fastPower, float slowPower, const Ring& speech, const Ring& residual,
-              int delay, const std::array<float,14>& k) noexcept {
+              int delay, const std::array<float,Order>& k) noexcept {
         for (unsigned i=0; i<Count; ++i) {
             follow(knob[i],target[i],slew);
             if (target[i]==0 && knob[i]<1.e-7f) knob[i]=0;
@@ -172,9 +167,18 @@ public:
         float w=noise(h.wide,24), b=noise(h.breath,5), fast=noise(h.fast,125);
         float grit=noise(h.grit,420), fleck=noise(h.fleck,1150);
         float a = (.23f+.77f*drive)*(.9f+.16f*b)*(.63f+.55f*body);
+        auto& source=h.source;
+        if (model.effort) {
+            source.followEffort(dt,slowPower,drive,attack,release,h.bend,gate,h.age);
+            a=(.19f+.91f*source.strain)*(1-.41f*release);
+        }
         float autom = knob[Auto];
         float late = s((h.age-.065f)/.37f);
         float early = s(h.age/.14f)*(1-.55f*s((h.age-.35f)/.65f));
+        if (model.effort) {
+            early=std::max(early,source.accent);
+            late*=.62f+.38f*source.strain;
+        }
         activeRasp = knob[Rasp]*gate*(1-autom + autom*(.40f+.35f*late)*drive);
         activeGrowl = knob[Growl]*gate*(1-autom + autom*(.23f+.56f*early)*drive);
         // Shared pressure replenishes on loud vowels and falls after contacts.
@@ -185,6 +189,9 @@ public:
         float supply=gate*(.22f+.78f*drive)*(.78f+.30f*open+.12f*attack);
         follow(h.pressure,supply-.39f*h.contactLoad,dt*36);
         float push=h.pressure+.23f*w+.38f*b-.17f*release+.12f*attack;
+        if (model.effort && (knob[Rasp]>0 || knob[Growl]>0))
+            push=.47f*h.pressure+.53f*source.strain+model.randomness*(.23f*w+.38f*b)
+                -.17f*release+.12f*attack;
         if (push>.64f) h.engaged=true;
         if (push<.48f || h.gap>.035f) h.engaged=false;
         follow(h.engagement,h.engaged ? 1.f : 0.f,dt*(h.engaged ? 79 : 43));
@@ -194,37 +201,50 @@ public:
         // the next group length at a wrap, keeping phase continuous on bends.
         float step=cycle-h.lastCycle;
         h.lastCycle=cycle;
-        h.roll+=(step<0 ? step+1 : step)/h.divisor;
-        if (h.roll>=1) {
-            h.roll-=1;
-            float foldRate=41+12*h.pressure+10*w+8*b+10*s((h.f0-200)/160);
-            // Compliance changes at each contact. Avoid sustained integer
-            // subharmonics which can be heard as a second pitched voice.
-            float ratio=f/foldRate;
-            h.divisor=std::clamp(.65f*ratio+.35f*std::round(ratio)+.42f*fast,3.08f,14.f);
-        }
-        float ph=tau*h.roll+.14f*fast+.29f*w;
+        source.clock.tick(model,dt,step<0 ? step+1 : step,f,cycle,h.f0,
+                          gate*(1-h.bend),h.pressure,fast,w,b);
+        float ph=tau*source.clock.phase+.14f*fast+.29f*w;
         // Keep shared phase and noise clocks running. Only the synthesis
         // filters sleep once the smoothed controls reach exact zero.
         const bool growl=knob[Growl]>0;
         const bool rasp=knob[Rasp]>0;
         const bool creak=knob[Creaking]>0;
-        if (!rasp && h.hadRasp) { h.rasp={}; h.raspPower=0; }
-        if (!growl && h.hadGrowl) { h.growl={}; h.growlGrain={}; h.growlPower=h.growlLow=0; }
+        bool moveTract=model.shift>0 || model.damping>0;
+        if (moveTract && !rasp && !growl && (h.hadRasp || h.hadGrowl)) tract.clearColour();
+        if (!rasp && h.hadRasp) { h.rasp={}; source.rasp={}; h.raspPower=0; }
+        if (!growl && h.hadGrowl) { h.growl={}; source.growl={}; h.growlGrain={}; h.growlPower=h.growlLow=0; }
         if (!creak && h.hadCreak) { h.creak={}; h.creakPower=h.recovery=0; }
         h.hadRasp=rasp;
         h.hadGrowl=growl;
         h.hadCreak=creak;
+        if (model.obstruct) source.excite(dt,e);
+        float turbulence=model.air==Model::Off ? 0.f : Noise::draw(h.turbulence);
         float pushFold=growl ? std::cos(ph) : 0;
         float roll=growl ? pushFold+.39f*(pushFold*pushFold-.5f) : 0;
+        float closing=s((pushFold+.16f)/1.13f);
+        if (model.obstruct) roll=1-2*closing;
+        grit*=model.modulation;
+        fleck*=model.modulation;
         float rag=(.59f*fast+.96f*grit)*(1+.31f*roll);
         auto warp = [&](float ms, float gain) {
             float age = std::clamp(delay+.001f*ms/dt,1.f,2.f*delay);
-            return residual.interpolate(age)*gain-e;
+            return (model.cubic ? residual.cubic(age) : residual.interpolate(age))*gain-e;
         };
         // Growl keeps its own grain filter independent of Rasp.
-        float rd=growl ? h.growlGrain.run(warp(.095f*rag+.071f*fleck,1+.69f*rag+.52f*fleck),k,cut,.68f) : 0;
-        float gd=growl ? h.growl.run(warp(.113f*std::sin(ph)+.042f*fleck,1+.76f*roll+.31f*grit+.24f*fleck),k,cut,.69f) : 0;
+        float rd=0, gd=0;
+        if (growl && model.obstruct) {
+            float aperture=1-(.52f+.36f*h.engagement+.08f*open)*closing;
+            float friction=source.friction(model.air,aperture,gate);
+            float lift=std::max(0.f,(aperture-source.growl.prev)/(dt*840));
+            if (model.air==Model::Pulsed)
+                friction*=1+.62f*lift;
+            float jet=source.growl.change(aperture,e+warp(.105f*closing,1),e,source.flow,dt,
+                1.12f*friction,turbulence,source.lowG,source.highG,.84f);
+            gd=h.growl.run(jet,k,source.guard,.72f,model.tilt ? .91f : .78f);
+        } else if (growl) {
+            rd=h.growlGrain.run(warp(.095f*rag+.071f*fleck,1+.69f*rag+.52f*fleck),k,cut,.68f);
+            gd=h.growl.run(warp(.113f*std::sin(ph)+.042f*fleck,1+.76f*roll+.31f*grit+.24f*fleck),k,cut,.69f);
+        }
         float core=x-follow(h.presence,x,bright);
         float sat=(std::tanh(1.7f*x/level+.27f)-.263625f)*level;
         float present=std::sqrt(follow(h.presenceP,core*core,energySpeed));
@@ -247,22 +267,58 @@ public:
         float pos=cycle<.5f ? cycle : cycle-1;
         float flank=s((.48f-std::abs(pos))/.29f);
         float clarity=s((present/level-.20f)/.34f);
+        float linear=core*(.55f*std::min(3.f,level/(present+.13f*level)));
+        float edgeBite=model.direct==1 ? bite : linear+model.direct*(bite-linear);
+        float edgeTwang=model.direct*twang;
+        if (model.memory) source.pulse(cycle,h.pulses.depth,h.pulses.gain,gate);
         float raspChange=0,creakChange=0;
         if (rasp) {
             // Irregular clusters close more sharply under pressure. Width
             // and gain follow the same event, without a half-rate clock.
             float cluster=.18f+.82f*s(.38f+.62f*w+.41f*b+.19f*drive+.18f*attack);
-            float depth=h.pulses.depth*cluster*tension;
+            float pulseDepth=model.memory ? source.depth : h.pulses.depth;
+            // The latch can disengage between legato syllables even with a
+            // strong carrier. Blend to continuous support in that register.
+            float high=model.connected ? s((h.f0-175)/120) : 0;
+            float support=s((source.carry-.17f)/.56f);
+            float contact=h.engagement+high*(support-h.engagement);
+            float raspTension=high>0 ? .43f+.64f*contact+.17f*open : tension;
+            float strength=a+high*(.21f+.93f*source.carry-a);
+            cluster+=high*(.32f+.30f*support-.62f*cluster);
+            // Short high cycles share part of the preceding closure. This
+            // prevents the individual contact depths from chattering at F0/2.
+            pulseDepth+=.38f*high*(source.recovery-pulseDepth);
+            float depth=pulseDepth*cluster*raspTension;
             float close=depth*s(1-std::abs(pos)/(.22f+.24f*depth));
             float press=(.34f+.66f*drive)*close;
-            float grainDepth=(.09f+.45f*cluster)*(.81f+.45f*open);
-            float gain=1+grainDepth*(grit+.38f*fleck)-1.32f*close+.51f*press*s(1-std::abs(pos)/.11f);
-            float delta=warp(.036f*fleck-1.24f*press*pos,gain);
-            float grain=h.rasp.run(delta,k,cut,.94f);
-            raspChange=limitChange(a*tension*((1.5f-.36f*front)*grain+(.14f+1.89f*close+.32f*grit+.41f*fast)*core
-                                  +(.18f+.15f*front+.60f*press+.14f*grit)*bite
-                                  +edgeDrive*(.27f+.56f*close+.45f*grit)*twang),h.raspPower,
-                                  .28f+.16f*h.engagement+.04f*attack);
+            float offset=model.memory ? source.shift*1000/f*flank : 0;
+            float delta;
+            if (model.obstruct) {
+                float aperture=1-.91f*std::min(1.f,close);
+                float displaced=e+warp((offset-.67f*press*pos)*(1-.4f*high),1);
+                float norm=std::sqrt(source.power+1.e-14f);
+                float u=displaced/norm;
+                float pressedPulse=displaced+press*(.48f*displaced+.31f*norm*u*u/(1+u*u));
+                delta=source.rasp.change(aperture,pressedPulse,e,source.flow,dt,
+                    (2.44f-.94f*high)*source.friction(model.air,aperture,gate),turbulence,
+                    source.lowR,source.highR,.92f-.32f*high);
+            } else {
+                float grainDepth=(.09f+.45f*cluster)*(.81f+.45f*open);
+                float gain=1+grainDepth*(grit+.38f*fleck)-1.32f*close+.51f*press*s(1-std::abs(pos)/.11f);
+                delta=warp(.036f*fleck-1.24f*press*pos+offset,gain);
+            }
+            float grain=h.rasp.run(delta,k,model.obstruct ? source.guard : cut,
+                                   model.obstruct ? .78f : .94f,model.tilt ? .92f-.06f*press : .78f);
+            float boost=model.obstruct ? 0 : 1.89f*close;
+            float contrast=model.obstruct ? 1-.40f*source.clock.fatigue*(1-.5f*cluster) : 1;
+            // Add back some vowel presence in the high register.
+            // Keep the correction local to Rasp, including when both knobs are on.
+            float biteR=edgeBite+high*.24f*(bite-linear);
+            float twangR=edgeTwang+high*.24f*twang;
+            raspChange=limitChange(contrast*strength*raspTension*((1.5f-.36f*front)*grain+(.14f+boost+.32f*grit+(.41f-.29f*high)*fast)*core
+                                  +(.18f+.15f*front+.60f*press+.14f*grit)*biteR
+                                  +edgeDrive*(.27f+.56f*close+.45f*grit)*twangR),h.raspPower,
+                                  contrast*(.28f+.16f*contact+.04f*attack));
         }
         if (creak) {
             float pulse=(.38f*h.pulses.gain+1.12f*(h.pulses.depth-.57f))*flank;
@@ -357,7 +413,7 @@ public:
                                (.15f+.268f*beat)*(.77f+.22f*character));
         }
         h.hadRattle=knob[Rattle]>0;
-        float load=activeRasp*h.pulses.depth+activeGrowl*std::max(0.f,roll)
+        float load=activeRasp*h.pulses.depth+activeGrowl*(model.obstruct ? closing : std::max(0.f,roll))
                   +knob[Creaking]*accentGate+knob[Rattle]*h.intensity*h.closure;
         follow(h.contactLoad,load,dt*92);
         if (!rasp && !growl && !creak && !h.hadRattle) return 0;
@@ -370,16 +426,25 @@ public:
             float rolling=(.73f-.32f*highNote)*(.72f+.42f*open+.21f*w);
             // Colour the rebound with the sung vowel and keep most of the
             // low fundamental out of its amplitude modulation.
-            float throat=gd-.91f*follow(h.growlLow,gd,cut);
+            float throat=model.obstruct ? 1.62f*gd : gd-.91f*follow(h.growlLow,gd,cut);
             float change=rolling*(throat+.26f*roll*core)+(.23f+.18f*highNote)*rd
-                         +(.14f+.16f*front+.25f*roll)*bite
-                         +edgeDrive*(.33f+.74f*roll+.13f*grit)*twang;
-            growlChange=limitChange(a*tension*change,h.growlPower,(.21f+.169f*h.engagement)*(1-.2f*highNote));
+                         +(.14f+.16f*front+.25f*roll)*edgeBite
+                         +edgeDrive*(.33f+.74f*roll+.13f*grit)*edgeTwang;
+            // On a stable vowel, relax the heaviest closures after the attack.
+            float relief=model.obstruct ? 1-.17f*source.clock.fatigue*s((activeGrowl-.65f)/.5f) : 1;
+            growlChange=relief*limitChange(a*tension*change,h.growlPower,(.21f+.169f*h.engagement)*(1-.2f*highNote));
         }
+        // Two obstructions draw on the same excitation. Budget contacts
+        // before adding Creaking and Rattle so they retain their accents.
+        if (model.obstruct)
+            weight/=1+1.12f*std::min(activeRasp,activeGrowl);
         float wet = weight*activeRasp*raspChange
                   + weight*activeGrowl*growlChange
                   + gate*(knob[Creaking]*creakChange
                          +knob[Rattle]*rattle);
+        if (model.filterOnly) wet=0;
+        if (moveTract && (rasp || growl))
+            wet+=tract.colour(x,model.shift,model.damping,activeGrowl,activeRasp,h.engagement,gate*(1-h.bend),h.f0);
         // Reserve room for the lead when layers are stacked at full depth.
         float layers=knob[Rasp]+knob[Growl]+knob[Rattle]+knob[Creaking]*accentGate;
         wet*=1-.43f*s((layers-1.26f)/1.93f);
@@ -387,4 +452,5 @@ public:
         return budget*std::tanh(wet/budget);
     }
 };
+using Motion=MotionModel<14>;
 }

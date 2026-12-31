@@ -27,6 +27,33 @@ class VocalTract {
             return u=next;
         }
     } lower, upper;
+    // Matched dry and moved resonances. Changing the rotation while
+    // retaining a radius below one keeps rapid vowel changes bounded.
+    struct Pair {
+        Mode dry, moved;
+        float hz=0, target=0;
+        void init(float f,float radius) noexcept {
+            hz=target=f;
+            dry=moved={};
+            dry.radius=moved.radius=radius;
+        }
+        float run(float x,float dt,float shift,float damping) noexcept {
+            hz+=dt*35*(target-hz);
+            dry.tune(tau*dt*hz);
+            moved.radius=dry.radius-(1-dry.radius)*damping;
+            moved.tune(tau*dt*hz*(1-shift));
+            return moved.run(x)-dry.run(x);
+        }
+    } body, mouth;
+    float amount=0;
+#ifdef THROAT_RIOT_TRACE
+public:
+    float movement=0;
+    std::array<float,4> resonances() const noexcept {
+        return {body.target,mouth.target,body.hz*(1-movement),mouth.hz*(1-movement)};
+    }
+private:
+#endif
     float targetOpen=.5f, targetFront=.5f;
 public:
     float open=.5f, front=.5f;
@@ -39,14 +66,24 @@ public:
         reset();
     }
     void reset() noexcept {
+        clearColour();
         open=targetOpen=front=targetFront=.5f;
         lower.tune(tau*dt*1700);
         upper.tune(tau*dt*3000);
         clear();
     }
+    void clearColour() noexcept {
+#ifdef THROAT_RIOT_TRACE
+        movement=0;
+#endif
+        body.init(550,std::exp(-tau*dt*105));
+        mouth.init(1500,std::exp(-tau*dt*165));
+        amount=0;
+    }
     void clear() noexcept { lower.u=lower.v=upper.u=upper.v=0; }
 
-    void analyse(const std::array<double,15>& a) noexcept {
+    template<std::size_t N>
+    void analyse(const std::array<double,N>& a) noexcept {
         std::array<double,3> weight{}, moment{};
         for (std::size_t i=0;i<hz.size();++i) {
             // Goertzel recurrence for 1 / |A(exp(jw))|^2.
@@ -64,6 +101,8 @@ public:
         float f1=float(moment[0]/weight[0]);
         float f2=float(moment[1]/weight[1]);
         float f3=float(moment[2]/weight[2]);
+        body.target=f1;
+        mouth.target=f2;
         targetOpen=std::clamp((f1-365)/370,0.f,1.f);
         targetFront=std::clamp((f2-1250)/865,0.f,1.f);
         lower.tune(tau*dt*f2);
@@ -72,6 +111,20 @@ public:
     void advance() noexcept {
         open+=dt*68*(targetOpen-open);
         front+=dt*68*(targetFront-front);
+    }
+    float colour(float x,float shift,float damping,float growl,float rasp,float pressure,
+                 float confidence,float f0) noexcept {
+        float reliable=confidence*std::clamp((410.f-f0)/190.f,0.f,1.f);
+        float change=std::abs(body.target-body.hz)+std::abs(mouth.target-mouth.hz);
+        reliable*=std::clamp(1-change/490.f,0.f,1.f);
+        amount+=dt*18*(pressure*reliable-amount);
+        const float displacement=shift*amount*(growl-.23f*rasp);
+#ifdef THROAT_RIOT_TRACE
+        movement=displacement;
+#endif
+        float width=damping*amount*rasp;
+        float diff=body.run(x,dt,displacement,width)+mouth.run(x,dt,displacement,width);
+        return .92f*reliable*std::min(1.f,growl+rasp)*diff;
     }
     float rebound(float strike,float release) noexcept {
         return (1.55f-front)*lower.run(strike)+(.8f+front)*upper.run(release);

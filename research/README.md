@@ -1,5 +1,7 @@
 # Vocal roughness research
 
+The [source-model study](VOCAL_MODEL.md) compares isolated changes and a combined 24 kHz build with 0.9.10. It includes the trace and blind listening commands.
+
 The [authenticity plan](AUTHENTICITY_PLAN.md) starts with a direct comparison of fixed, hand-shaped and automatic accents on the same vocal.
 
 [Voice-driven Auto](AUTO_ACCENTS.md) connects performance examples to the live control curves and tests a detector for renewed emphasis on held vowels.

@@ -15,7 +15,7 @@ The orange markers show where Praat loses a voiced frame or moves more than 50 c
 
 ## Blind listening with private human vocals
 
-Use a new folder for each run. The two bundles must have distinct version numbers. The local baseline is 0.9.10. The normal lab shows versions and measurements, so close it during a blind trial.
+Use a new folder for each run. Two builds with the same version are labeled reference and candidate. Check the module hashes after voting. The local baseline is 0.9.10. The normal lab shows versions and measurements, so close it during a blind trial.
 
 ```powershell
 .\.venv-research\Scripts\python.exe tests\voice_trials.py examples\input\ahh.wav --out build\voice-lab\blind-ah --start 0.1 --seconds 2 --bundle local\omnivocal\0.9.11\throat-riot.vst3 --version 0.9.11
@@ -24,7 +24,14 @@ Start-Process build\voice-lab\blind-ah\index.html
 
 The example uses a private candidate on the development machine. For another build, set the bundle and version accordingly. Omit both options to use a new source build. To audition the archived experiment in the interactive lab, run `.\voice-lab.cmd --bundle local\omnivocal\0.9.11\throat-riot.vst3 --version 0.9.11 --port 8770 --open`.
 
-Pass one or more mono 48 kHz WAV files. Each input is processed at 50, 75 and 100% with Auto off for Rasp, Growl, Creaking and both Rattle characters. Repeat `--effect growl` or `--depth 75` with different values to select a subset. Excerpts start at `--start` seconds and stop after `--seconds` or the end of the file. Full phrases share a common loudness target with peak headroom. This does not equalize the perceived amount of roughness.
+For the [experimental vocal model](../research/VOCAL_MODEL.md) use the separate build and port below. **Current** uses the candidate and **Ref** uses the frozen reference. The second command makes blind trials without requiring the private lab fixtures. To compare [the two experimental Rasp versions](../research/VOCAL_MODEL.md#second-pass-on-high-rasp), replace `--variant memory` with `--against previous-rasp --variant candidate` and use a high vocal take.
+
+```powershell
+.\voice-lab.cmd --bundle build\vocal12\bin\throat-riot.vst3 --port 8771 --open
+python tests/voice_trials.py examples/input/ahh.wav --probe build/vocal12/throat-riot-probe.exe --variant memory --out build/blind-memory --effect rasp --depth 35 --depth 55 --depth 100
+```
+
+Pass one or more mono 48 kHz WAV files. Each input is processed at 50, 75 and 100% with Auto off for Rasp, Growl, Creaking and both Rattle characters. Repeat `--effect growl` or `--depth 75` with different values to select a subset. By default the listener hears each full phrase. Use `--initial --effect rasp --effect growl` for 55% Rasp and 50% Growl separately, or `--auto 100` to test Auto. For a second pass after judging intensity, supply one effect and one depth, for example `--effect rasp --depth 55 --candidate-depth 75`. Keep that session separate. Excerpts start at `--start` seconds and stop after `--seconds` or the end of the file. Full phrases share a common loudness target with peak headroom. This does not equalize the perceived amount of roughness.
 
 In the generated page each file plays dry, A and B. Use headphones at a fixed listening level. Replay as needed and vote before checking any other files. The browser saves progress locally on this device. Download the votes before clearing site data or moving the folder. Match the `trial` numbers to `key.json` after voting. The key includes the seed, A/B assignments, source hashes and hidden repeat and identical trials. Check identical pairs for false preferences and repeats for consistent ratings. Exclude both controls from the primary comparison. Keep the entire folder and vote export private.
 

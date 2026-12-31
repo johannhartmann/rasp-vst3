@@ -12,7 +12,8 @@
 // Single-channel causal processor. Call prepare() off the audio thread.
 // The delayed original stays intact. Only a formant-filtered excitation
 // difference is added, so zero amount returns the latency-aligned input.
-class ThroatRiotDSP {
+template<bool Wide>
+class VoiceProcessor {
     template <std::size_t N> struct Ring {
         static_assert((N & (N - 1)) == 0, "power-of-two ring size required");
         std::array<float, N> data{};
@@ -24,6 +25,12 @@ class ThroatRiotDSP {
         float at(int age) const noexcept {
             return data[(position - static_cast<std::size_t>(age)) & (N - 1)];
         }
+        float cubic(float age) const noexcept {
+            const int i=static_cast<int>(age);
+            const float t=age-i;
+            const float a=at(i-1), b=at(i), c=at(i+1), d=at(i+2);
+            return b+.5f*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)));
+        }
         float interpolate(float age) const noexcept {
             const int i = static_cast<int>(age);
             const float fraction = age - i;
@@ -32,13 +39,18 @@ class ThroatRiotDSP {
     };
 
     static constexpr int halfFilter = 8;
-    static constexpr int order = 14;
+    static constexpr int order = Wide ? 22 : 14;
     static constexpr int pitchStride = 3;
     static constexpr float pi = 3.14159265358979323846f;
 
     Ring<2048> fullInput;
     Ring<1024> speech, emphasis, excitation;
     Ring<1024> pitchAudio;
+    int pitchStep=1, pitchPhase=0;
+    float positive=0, negative=0, polarity=0;
+    // At most 25 internal samples of look-ahead at 35.999 kHz.
+    std::array<std::array<float,order>,32> coefficients{};
+    unsigned head=0;
     Ring<32> difference;
     int wetHistory=0;
     std::array<float, order> targetK{}, k{}, analysisMemory{};
@@ -48,7 +60,7 @@ class ThroatRiotDSP {
     // overwritten per analysis hop. No wraparound or allocation in the scan.
     std::array<float, 1024> pitchSnapshot{};
     std::array<float, 384> pitchCross{}, pitchEnergy{};
-    std::array<float, 480> lpcFrame{}, window{};
+    std::array<float, Wide ? 896 : 480> lpcFrame{}, window{};
     std::vector<float> downFilter;
     std::vector<std::array<float, 2 * halfFilter + 1>> upFilter;
     int stride = 4, phaseInStride = 0, hopClock = 0;
@@ -123,11 +135,11 @@ class ThroatRiotDSP {
         if (modern) {
             const int last=(compareLength-1)*pitchStride+maxLag+1;
             for (int i=0;i<=last;++i) pitchSnapshot[i]=pitchAudio.at(i);
-            throat_riot::pitchSums(pitchSnapshot.data(),compareLength,pitchStride,minLag-1,maxLag+1,
+            throat_riot::pitchSums(pitchSnapshot.data(),compareLength,pitchStride,motion.model.yin ? 1 : minLag-1,maxLag+1,
                             pitchCross.data(),pitchEnergy.data());
         }
-        float strongest = 0;
-        for (int lag = minLag - 1; lag <= maxLag + 1; ++lag) {
+        float strongest = 0, running=0;
+        for (int lag = motion.model.yin ? 1 : minLag - 1; lag <= maxLag + 1; ++lag) {
             float cross = 0, referenceEnergy = 0;
             if (modern) {
                 cross=pitchCross[lag];
@@ -137,7 +149,12 @@ class ThroatRiotDSP {
                 cross += pitchAudio.at(j * pitchStride) * y;
                 referenceEnergy += y * y;
             }
-            const float score = cross / std::sqrt(1.e-18f + energy * referenceEnergy);
+            float score=cross/std::sqrt(1.e-18f+energy*referenceEnergy);
+            if (motion.model.yin) {
+                float diff=std::max(0.f,energy+referenceEnergy-2*cross);
+                running+=diff;
+                score=running>1.e-18f ? 1-diff*lag/running : 0;
+            }
             pitchScore[lag] = score;
             if (lag >= minLag && lag <= maxLag) strongest = std::max(strongest, score);
         }
@@ -155,7 +172,7 @@ class ThroatRiotDSP {
         const float denominator = l - 2.f * m + r;
         const float offset = denominator < -1.e-6f
                            ? std::clamp(0.5f * (l - r) / denominator, -0.5f, 0.5f) : 0;
-        const float estimate = best + offset;
+        const float estimate = (best + offset)*pitchStep;
         if (tracking < 0.05f || std::abs(std::log(estimate / period)) > 0.22f) {
             period = estimate;
             gate *= 0.5f;
@@ -201,8 +218,15 @@ class ThroatRiotDSP {
     void advanceCycle(float source, bool legacy) noexcept {
         // Nudge the oscillator toward a strong local residual peak once per
         // cycle. An octave error or ambiguous closure can still unlock it.
+        if (motion.model.polarity && !legacy) {
+            float decay=1-6.f/rate;
+            positive=std::max(source,positive*decay);
+            negative=std::max(-source,negative*decay);
+            if (positive>negative*1.14f) polarity=1;
+            if (negative>positive*1.14f) polarity=-1;
+        }
         if (cycle > 0.75f || (cycle < 0.25f && !evaluatedPeak)) {
-            const float level = std::abs(source);
+            const float level = polarity==0 ? std::abs(source) : polarity*source;
             if (level > peak) {
                 peak = level;
                 peakPosition = cycle > 0.75f ? cycle - 1.f : cycle;
@@ -278,19 +302,26 @@ class ThroatRiotDSP {
         return amplitude * warped - source + 1.15f * drive * secondary;
     }
 
-    throat_riot::Motion motion;
+    throat_riot::MotionModel<order> motion;
+#ifdef THROAT_RIOT_TRACE
+    throat_riot::Synthesis<order> referenceFilter;
+    float reconstructionError=0;
+#endif
     float transform(float sample, const throat_riot::Values* controls) noexcept {
         speech.push(sample);
-        const float pre = sample - 0.78f * previousInput;
+        const float pre = sample - (motion.model.tilt ? .92f : .78f) * previousInput;
         previousInput = sample;
         emphasis.push(pre);
         pitchLP += pitchPole * (sample - pitchLP);
         pitchLP2 += pitchPole * (pitchLP - pitchLP2);
-        pitchAudio.push(pitchLP2);
-        if (filled < 1024) ++filled;
+        if (++pitchPhase>=pitchStep) {
+            pitchPhase=0;
+            pitchAudio.push(motion.model.yin ? excitation.at(0) : pitchLP2);
+        }
+        if (filled < 2048) ++filled;
         if (++hopClock >= hop) {
             hopClock = 0;
-            if (filled >= maxLag + compareLength * pitchStride + 2) analysePitch(controls!=nullptr);
+            if (filled >= (maxLag + compareLength * pitchStride + 2)*pitchStep) analysePitch(controls!=nullptr);
             analyseEnvelope(controls!=nullptr);
         }
         period += periodSlew * (targetPeriod - period);
@@ -319,9 +350,18 @@ class ThroatRiotDSP {
         const float wanted = tracking * localConfidence * onset * level;
         gate += (wanted < gate ? gateRelease : gateAttack) * (wanted - gate);
 
-        if (controls)
+        if (controls) {
+            // The residual in the delay line belongs to an earlier analysis
+            // frame. Pair it with the reflection coefficients from that instant.
+            if (motion.model.align) coefficients[head]=k;
+            const auto& synced=motion.model.align ? coefficients[(head-baseDelay)&31u] : k;
+            head=(head+1)&31u;
+#ifdef THROAT_RIOT_TRACE
+            reconstructionError=referenceFilter.run(source,synced,0,0,motion.model.tilt ? .92f : .78f)-original;
+#endif
             return motion.run(*controls,gate,period,cycle,fastPower,slowPower,
-                              speech,excitation,baseDelay,k);
+                              speech,excitation,baseDelay,synced);
+        }
         residualPower += residualSlew * (source * source - residualPower);
         // Full-band dry and the confidence gate are shared, but the two
         // excitation models have independent control and random sequences.
@@ -342,16 +382,19 @@ class ThroatRiotDSP {
     }
 
 public:
-    void prepare(double sampleRate) {
+    void prepare(double sampleRate, throat_riot::Model model={}) {
+        motion.model=model;
         const float fs = static_cast<float>(std::clamp(sampleRate, 8000.0, 384000.0));
-        stride = std::max(1, static_cast<int>(std::round(fs / 12000.f)));
+        stride = std::max(1, static_cast<int>(std::round(fs / (Wide ? 24000.f : 12000.f))));
         rate = fs / stride;
         motion.prepare(rate);
+        pitchStep=Wide && rate>=18000.f ? 2 : 1;
+        const float pitchRate=rate/pitchStep;
         hop = static_cast<int>(std::round(0.006f * rate));
-        frameLength = std::clamp(static_cast<int>(std::round(0.024f * rate)), 80, 480);
-        compareLength = static_cast<int>(std::round(0.024f * rate / pitchStride));
-        minLag = std::max(2, static_cast<int>(std::floor(rate / 720.f)));
-        maxLag = std::min(381, static_cast<int>(std::ceil(rate / 58.f)));
+        frameLength = std::clamp(static_cast<int>(std::round(0.024f * rate)), 80, static_cast<int>(window.size()));
+        compareLength = static_cast<int>(std::round(0.024f * pitchRate / pitchStride));
+        minLag = std::max(2, static_cast<int>(std::floor(pitchRate / 720.f)));
+        maxLag = std::min(381, static_cast<int>(std::ceil(pitchRate / 58.f)));
         baseDelay = std::max(2, static_cast<int>(std::round(0.0007f * rate)));
         delay = (2 * halfFilter + baseDelay) * stride;
         sleepAfter = static_cast<int>(0.18f * fs);
@@ -387,6 +430,13 @@ public:
 
     void reset() noexcept {
         motion.reset();
+        head=pitchPhase=0;
+        coefficients={};
+        positive=negative=polarity=0;
+#ifdef THROAT_RIOT_TRACE
+        referenceFilter={};
+        reconstructionError=0;
+#endif
         wetHistory=0;
         fullInput = {}; speech = {}; emphasis = {}; excitation = {};
         pitchAudio = {}; difference = {};
@@ -408,7 +458,23 @@ public:
     int latencySamples() const noexcept { return delay; }
 
     float drySample() const noexcept { return fullInput.at(delay); }
-    const throat_riot::Motion& meters() const noexcept { return motion; }
+#ifdef THROAT_RIOT_TRACE
+    static float testHalfSample(float a,float b,float c,float d) noexcept {
+        Ring<8> ring;
+        for (auto v : {d,c,b,a}) ring.push(v);
+        return ring.cubic(1.5f);
+    }
+    std::array<float,22> trace() const noexcept {
+        auto& h=motion.history();
+        auto formants=motion.tract.resonances();
+        return {rate/period,gate,cycle,h.source.clock.phase,h.source.clock.divisor,
+                h.source.clock.hz,h.pulses.depth,h.source.depth,h.engagement,h.pressure,
+                reconstructionError,speech.at(baseDelay),polarity,h.bend,
+                h.source.rasp.prev,h.source.growl.prev,h.source.strain,h.source.accent,
+                formants[0],formants[1],formants[2],formants[3]};
+    }
+#endif
+    const auto& meters() const noexcept { return motion; }
 
     float process(float input, const throat_riot::Values& controls) noexcept {
         return process(std::isfinite(input) ? std::clamp(input,-64.f,64.f) : 0.f, 1, &controls);
@@ -458,7 +524,49 @@ public:
         const float knee=std::max(.72f,std::abs(dry));
         const float excess=std::abs(sum)-knee;
         if (excess<=0) return sum;
-        const float room=std::max(0.f,.95f-knee);
+        const float room=std::max(0.f,(motion.model.obstruct ? .89f : .95f)-knee);
         return std::copysign(knee + room*excess/std::sqrt(room*room+excess*excess),sum);
     }
 };
+
+// Legacy and wide engines have separate prepared state. Padding only the
+// shorter modern path preserves the original project's host latency.
+#ifdef THROAT_RIOT_VOCAL_MODEL
+class ThroatRiotDSP {
+    VoiceProcessor<false> legacy;
+    VoiceProcessor<true> modern;
+    std::array<float,1024> wet{}, dry{};
+    unsigned head=0, pad=0;
+    float lastDry=0;
+public:
+    void prepare(double rate) {
+        legacy.prepare(rate);
+        modern.prepare(rate,throat_riot::Model::candidate());
+        pad=legacy.latencySamples()-modern.latencySamples();
+        reset();
+    }
+    void reset() noexcept {
+        legacy.reset();
+        modern.reset();
+        wet={}; dry={}; head=0; lastDry=0;
+    }
+    int latencySamples() const noexcept { return legacy.latencySamples(); }
+    float drySample() const noexcept { return lastDry; }
+    const auto& meters() const noexcept { return modern.meters(); }
+    float process(float input,float amount) noexcept {
+        float y=legacy.process(input,amount);
+        lastDry=legacy.drySample();
+        return y;
+    }
+    float process(float input,const throat_riot::Values& values) noexcept {
+        wet[head]=modern.process(input,values);
+        dry[head]=modern.drySample();
+        unsigned index=(head-pad)&1023u;
+        head=(head+1)&1023u;
+        lastDry=dry[index];
+        return wet[index];
+    }
+};
+#else
+using ThroatRiotDSP=VoiceProcessor<false>;
+#endif
