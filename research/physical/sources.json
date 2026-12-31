@@ -1,0 +1,62 @@
+[
+  {
+    "id": "rise",
+    "title": "Climbing phrases",
+    "note": "Try the last calls at 20 s. The long final vowel makes the grouped rattle easy to hear.",
+    "credit": "dmyra · Freesound 634436 · CC0",
+    "source": "https://freesound.org/people/dmyra/sounds/634436/",
+    "input": "https://cdn.freesound.org/previews/634/634436_1769878-hq.mp3",
+    "sha256": "fdf47686e82ea72ff1c1fb7ec5004ea6a928905fa5634d2d191fba12a152df08",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "freestyle",
+    "title": "Freestyle vocal",
+    "note": "Compare the uneven openings of the first three lines, then the held vowel near 15 s.",
+    "credit": "buggly · Freesound 697384 · CC0",
+    "source": "https://freesound.org/people/buggly/sounds/697384/",
+    "input": "https://cdn.freesound.org/previews/697/697384_9088242-hq.mp3",
+    "sha256": "da869d6ba3ed070470ed0bde079747359bb2b19c255f1876202fb4da69229e06",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "scat",
+    "title": "Scat and short notes",
+    "note": "Listen through the quick notes at 4–8 s and the breath before the last call.",
+    "credit": "se2001 · Freesound 464239 · CC0",
+    "source": "https://freesound.org/people/se2001/sounds/464239/",
+    "input": "https://cdn.freesound.org/previews/464/464239_8472935-hq.mp3",
+    "sha256": "900f782f44e2a931a5802bcf9ea7016912976d6560edbcb9fae42b0e7030657c",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "soft",
+    "title": "Soft melody",
+    "note": "Compare the quiet attacks and releases with the unprocessed breaths at 0–6 s.",
+    "credit": "buggly · Freesound 752368 · CC0",
+    "source": "https://freesound.org/people/buggly/sounds/752368/",
+    "input": "https://cdn.freesound.org/previews/752/752368_9088242-hq.mp3",
+    "sha256": "f937a75275e14d30b9ff056f14d42d6e66db9d43eb2c43a65536dc9bced9a619",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "glide",
+    "title": "Hummed glide",
+    "note": "Listen for an interrupted edge under the smooth pitch glide at 2–3 s.",
+    "credit": "owstu · Freesound 727705 · CC0",
+    "source": "https://freesound.org/people/owstu/sounds/727705/",
+    "input": "https://cdn.freesound.org/previews/727/727705_1690102-hq.mp3",
+    "sha256": "1c32c5b43c2844ff2635d59b1f9b8588b7721943f2dc164ca91a211cdfc28b40",
+    "license": "CC0-1.0"
+  },
+  {
+    "id": "ah",
+    "title": "Original Ah",
+    "note": "Switch from A to B on creaking. Does the same note stay in focus?",
+    "credit": "hy96 · Freesound 48171 · CC0",
+    "source": "https://freesound.org/people/hy96/sounds/48171/",
+    "input": "examples/input/ahh.wav",
+    "sha256": "100037354b1bdc66a81f27fffac945a2526fc0e3595eac84a20b2dfebb94fd86",
+    "license": "CC0-1.0"
+  }
+]

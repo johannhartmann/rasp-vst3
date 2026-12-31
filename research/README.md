@@ -1,5 +1,10 @@
 # Soul-Rasp im Vollklang
 
+**[Physikalische Offline-Versuche](physical/README.md)** mit getrenntem Rasp und Growl,
+gepulstem Creaking und gruppiertem Rattle. Die Hörseite vergleicht die bisherige
+und die neue Fassung auf sechs pegelangepassten Aufnahmen. Die Tests laufen
+mit dem vorhandenen Ah. Eigene Gesangsspuren lassen sich direkt rendern.
+
 [Rattle · melodisch und markant](RATTLE.md) mit einem
 [direkten Vergleich](../build/phrase-motion/Rattle-AB.wav) zur bisherigen Gruppenfassung.
 
