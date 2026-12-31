@@ -1,4 +1,5 @@
 /build*/
+/local/omnivocal/
 /validator-build/
 /.ci-sdk/
 /.venv*/

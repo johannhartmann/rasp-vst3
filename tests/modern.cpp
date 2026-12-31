@@ -30,6 +30,36 @@ void operator delete[](void* p,std::size_t) noexcept { ::operator delete(p); }
 
 static void require(bool test) { if (!test) throw std::runtime_error("DSP regression"); }
 using namespace throat_riot;
+static void checkTract() {
+    // Two known vowel envelopes at the internal rate. Move the first
+    // two poles in opposite directions and keep the upper one fixed.
+    for (float rate : {8000.f,11025.f,12000.f,16000.f}) {
+        VocalTract tract;
+        tract.prepare(rate);
+        auto vowel = [&](float f1,float f2) {
+            std::array<double,15> a{1};
+            for (float f : {f1,f2,3000.f}) {
+                double c=1.92*std::cos(6.28318530718*f/rate);
+                for (int i=14;i>0;--i)
+                    a[i]+=(i>1 ? .96*.96*a[i-2] : 0)-c*a[i-1];
+            }
+            tract.analyse(a);
+            for (int i=0;i<rate/8;++i) tract.advance();
+        };
+        vowel(300,2300);
+        float open=tract.open,front=tract.front;
+        vowel(750,1250);
+        require(tract.open>open+.3f && tract.front<front-.3f);
+        require(tract.rebound(1,1)>0);
+        float tail=0;
+        for (int i=0;i<rate/40;++i) tail=tract.rebound(0,0);
+        require(std::abs(tail)<1.e-6f);
+        tract.rebound(1,1);
+        tract.reset();
+        require(tract.open==.5f && tract.front==.5f && tract.rebound(0,0)==0);
+    }
+}
+
 static void checkFlush() {
 #if defined(_M_X64) && !defined(_M_ARM64EC)
     ThroatRiotDSP dsp;
@@ -146,6 +176,7 @@ static int benchmark(bool realtime) {
 int main(int argc,char** argv) {
     if (argc>1) return benchmark(std::string(argv[1])=="--paced");
     checkPitchSums();
+    checkTract();
     checkFlush();
     for (auto& p:factory()) {
         std::stringstream s;

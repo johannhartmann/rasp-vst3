@@ -39,6 +39,8 @@ Git now checks staged files. Ruff catches Python syntax and name errors. Other h
 
 ## Choose a test
 
+For rapid VST3 comparisons on the development PC, open the [local voice lab](voice-lab.md). It uses private Omnivocal prints and works with Cubase closed.
+
 Activate the environment for commands using `python`. On Windows run `.\.venv-dev\Scripts\Activate.ps1` or use the interpreter path above.
 
 1. **Every native change** — build the three targets in the [README](../README.md#build-from-source) and run CTest. Use `--no-tests=error`. The smoke test checks signal behavior at 44.1, 48 and 96 kHz. The modern test also checks allocation, state, presets and motion.

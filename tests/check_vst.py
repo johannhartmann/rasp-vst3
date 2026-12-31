@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 
 from scipy.io import wavfile
-from scipy.signal import butter, resample_poly, sosfilt
+from scipy.signal import butter, hilbert, resample_poly, sosfilt
 
 
 def vowel(sample_rate, pitch, seconds=2):
@@ -53,7 +53,8 @@ if not __debug__:
     raise RuntimeError("Signal checks require enabled Python assertions")
 
 
-def native(bundle, samples, rate, block, events, state=None, reject=False, *, mixed=False, offline=False):
+def native(bundle, samples, rate, block, events, state=None, reject=False, *, mixed=False, offline=False,
+           version=VERSION):
     with tempfile.TemporaryDirectory() as folder:
         d = Path(folder)
         samples.astype('float32').tofile(d/'in')
@@ -73,7 +74,7 @@ def native(bundle, samples, rate, block, events, state=None, reject=False, *, mi
         assert not result.returncode, result
         data = json.loads((d/'out.json').read_text(encoding='utf8'))
         assert data['layout']==[1, 1]
-        assert data['version']==VERSION, data
+        assert data['version']==version, data
         assert data['mixed']==int(mixed) and data['offline']==int(offline)
         assert [p['id'] for p in data['parameters']]==list(range(8))
         assert [p['default'] for p in data['parameters']]==[0,.35,0,0,0,0,0,0]
@@ -123,17 +124,34 @@ def check_queues(bundle, x, rate):
         assert err < 1.e-5 and saved==state and info['latency']>0
 
 
+def vowel_ripple(samples, rate, band):
+    """Relative 30–100 Hz envelope motion in a sustained vowel."""
+    filtered = sosfilt(butter(3, band, fs=rate, btype='bandpass', output='sos'), samples)
+    envelope = resample_poly(np.abs(hilbert(filtered)), 1000, rate)
+    ripple = sosfilt(butter(3, [30, 100], fs=1000, btype='bandpass', output='sos'), envelope)
+    # Ignore onset and release, and compare bands independently of gain.
+    return np.std(ripple[300:-300]) / np.mean(envelope[300:-300])
+
+
 def check_sung_vowel(bundle):
     """Keep the original Ah audible under a substantial, irregular texture."""
     rate, dry = wavfile.read(Path(__file__).resolve().parents[1]/'examples/input/ahh.wav')
     assert rate == 48000 and dry.ndim == 1
-    for name, controls, floor in [('Rasp', [1], .18), ('Creak', [0,0,1], .05),
-                                  ('Melodic', [0,0,0,1], .10), ('Bold', [0,0,0,1,1], .14)]:
+    for name, controls, floor in [('Rasp', [1], .18), ('Growl', [0,1], .16),
+                                  ('Creak', [0,0,1], .05),
+                                  ('Melodic', [0,0,0,1], .10), ('Striking', [0,0,0,1,1], .14),
+                                  ('Blend', [.58,.41,.68,.43,0,.26], .08)]:
         wet = render(bundle, dry, rate, 0, modern=controls)
         # Discount pure gain so turning down the effect cannot pass this check.
         residual = wet - dry * (np.dot(wet, dry) / np.dot(dry, dry))
         strength = np.linalg.norm(residual) / np.linalg.norm(dry)
         assert strength > floor, (name, 'insufficient texture', strength)
+
+        if name in ('Melodic', 'Striking'):
+            # Keep the chatter on upper partials without shaking the lead.
+            low = vowel_ripple(wet, rate, [100, 650])
+            upper = vowel_ripple(wet, rate, [2000, 3800])
+            assert upper > 3 * low, (name, 'excessive low pulsation', low, upper)
 
         # This specific singer holds about 167 Hz. At 12 kHz compare peaks
         # near one period (60..82 samples) and two (130..160) every 10 ms.
@@ -161,6 +179,17 @@ def check_modern(bundle):
         impulse[0]=1
         assert np.array_equal(run([1]*6,signal=impulse),impulse)
         assert not run([1]*6,signal=impulse*0).any()
+        # A peak at -3 dBFS used to overload Growl and Striking. Check
+        # reconstruction as well as native samples at all supported test rates.
+        hot=x*(10**(-3/20)/np.max(np.abs(x)))
+        for v in ([1], [0,1], [0,0,1], [0,0,0,1], [0,0,0,1,1], [1,1,1,1,1,0]):
+            loud=run(v, signal=hot)
+            assert np.max(np.abs(loud)) <= .951, (rate,v,'sample overload')
+            assert np.max(np.abs(resample_poly(loud,4,1))) < 1, (rate,v,'intersample overload')
+        # Full-scale and floating-point peaks must survive an inactive effect.
+        overs=x*4
+        assert np.array_equal(run([0]*6,signal=overs),overs)
+        assert np.array_equal(run([1]*6,signal=impulse*1.25),impulse*1.25)
         noise=sosfilt(butter(4,4200,'high',fs=rate,output='sos'),
                       np.random.default_rng(42).normal(0,.08,x.size)).astype('float32')
         for start in [0,rate//2]:
@@ -183,6 +212,18 @@ def check_modern(bundle):
         transient = run([0,0,1])-x
         assert np.linalg.norm(transient[:rate//4])>.01, 'missing creak attack'
         assert np.max(np.abs(transient[rate//2:]))<1.e-6, 'sustained creaking'
+        # A long, steady note must rearm the detector, including low notes
+        # where the fast power estimate follows individual glottal pulses.
+        for pitch in (120,165,240,450):
+            fading=vowel(rate,pitch)
+            stop=rate+rate//4
+            fading[rate:stop]*=np.linspace(1,.03,stop-rate)
+            fading[stop:]*=.03
+            creak=run([0,0,1],signal=fading)-fading
+            assert np.max(np.abs(creak[rate//2:rate])) < 1.e-6
+            assert np.linalg.norm(creak[rate:stop]) > .12*np.linalg.norm(fading[rate:stop]), (
+                rate,pitch,'missing creak release')
+            assert np.max(np.abs(creak[rate+rate//2:])) < 1.e-6
         assert np.linalg.norm(run([0,0,0,1,1])-run([0,0,0,1,0]))>.01
         assert np.linalg.norm(run([1,1,0,0,0,1])-run([1,1]))>.01
         # Rattle character and phrase control must never activate a muted branch.

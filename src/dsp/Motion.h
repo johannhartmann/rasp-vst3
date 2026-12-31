@@ -1,5 +1,6 @@
 #pragma once
 #include "Controls.h"
+#include "VocalTract.h"
 #include <cstdint>
 
 namespace throat_riot {
@@ -57,7 +58,7 @@ class Motion {
         }
     };
     // Choose the next closure halfway through the open part of the cycle.
-    // Rasp and Creak share the dry clock, but never consume Growl's random stream.
+    // Rasp and Creak share the dry clock and a separate noise stream.
     struct Pulses {
         uint32_t seed=0x75b9ac17;
         float depth=0, gain=0, shift=0, power=0;
@@ -85,19 +86,6 @@ class Motion {
             ++index;
         }
     };
-    struct Band {
-        float u = 0, v = 0, power = 0;
-        // A rotating one-pole resonator. The pole radius stays below one
-        // even while its frequency moves.
-        float run(float x, float angle, float radius, float level, float speed) noexcept {
-            float c = std::cos(angle), sn = std::sin(angle);
-            float next = radius*(u*c-v*sn) + (1-radius)*x;
-            v = radius*(u*sn+v*c);
-            u = next;
-            follow(power,u*u,speed);
-            return u*level/(std::sqrt(power)+.035f*level);
-        }
-    };
     struct Synthesis {
         std::array<float, 15> memory{};
         float de = 0, lp = 0;
@@ -116,43 +104,39 @@ class Motion {
         Pulses pulses;
         Noise wide, fast, breath, grit, fleck, grain, drift, flutter;
         uint32_t seed = 0x7c11dd29;
-        float roll = 0, beat = 0, pulse = 0, age = 0, gap = 1;
+        float lastCycle=0, roll=0, divisor=3;
+        float growlLow=0, constriction=0, pressure=0, contactLoad=0, engagement=0, recovery=0;
+        bool engaged=false;
+        float pulse = 0, age = 0, gap = 1;
         float f0 = 0, peak = 0, edge = 0, bend = 0, energy = 0;
-        float bass = 0, lower = 0, upper = 0, presence = 0, sat = 0;
-        float bassP = 0, midP = 0, highP = 0, presenceP = 0;
-        float intensity = 0, exciteLP = 0;
-        float other=0, closure=0, raspPower=0, creakPower=0, rattlePower=0;
+        float bass = 0, presence = 0, sat = 0, rattleLow = 0;
+        float bassP = 0, presenceP = 0;
+        float intensity=0, effort=0, interval=1;
+        float closure=0, growlPower=0, raspPower=0, creakPower=0, rattlePower=0;
         bool hadRasp=false, hadGrowl=false, hadCreak=false, hadRattle=false;
-        Band mid, high;
-        Synthesis rasp, growl, growlGrain, creak;
+        Synthesis rasp, growl, growlGrain, creak, rattle;
     } h;
-    float dt{}, slew{}, cut{}, low{}, mid{}, hi{}, bright{}, energySpeed{}, midRadius{}, highRadius{};
+    float dt{}, slew{}, cut{}, low{}, mid{}, bright{}, energySpeed{};
     Values knob{};
-    float advance(float& phase, float hz) const noexcept {
-        phase += tau*dt*hz;
-        if (phase >= tau) phase -= tau;
-        return phase;
-    }
 public:
+    VocalTract tract;
     float activeRasp = 0, activeGrowl = 0;
     void prepare(float rate) noexcept {
+        tract.prepare(rate);
         dt = 1/rate;
         auto pole = [&](float hz){return 1-std::exp(-tau*dt*hz);};
         slew = pole(25);
         cut = pole(640);
         low = pole(260);
         mid = pole(990);
-        hi = pole(2200);
         bright = pole(820);
         energySpeed = pole(10);
-        midRadius = 1-pole(245);
-        highRadius = 1-pole(354);
         reset();
     }
-    void reset() noexcept { h = {}; knob = {}; activeRasp = activeGrowl = 0; }
+    void reset() noexcept { tract.reset(); h = {}; knob = {}; activeRasp = activeGrowl = 0; }
 
     template<class Ring>
-    float run(const Values& target, float gate, float period, float cycle, bool odd,
+    float run(const Values& target, float gate, float period, float cycle,
               float fastPower, float slowPower, const Ring& speech, const Ring& residual,
               int delay, const std::array<float,14>& k) noexcept {
         for (unsigned i=0; i<Count; ++i) {
@@ -174,8 +158,13 @@ public:
         float drive = s((std::sqrt(fastPower/(h.energy+.02f*h.peak+1.e-10f))-.25f)/.79f);
         float rise = s((h.age-.05f)/.55f);
         float body = s((h.age-.04f)/.29f);
-        float falling = s((.87f-fastPower/(h.energy+1.e-10f))/.58f);
-        float border = std::max({1-s(std::abs(h.age-.065f)/.085f),falling,.76f*h.bend});
+        // Compare smoothed powers before applying the thresholds. At low
+        // pitches individual pulses otherwise look like successive endings
+        // and prevent the contact detector from rearming.
+        float ratioPower=slowPower/(h.energy+1.e-10f);
+        float attack=s((ratioPower-1.34f)/1.12f);
+        float release=s((.94f-ratioPower)/.37f);
+        float border=std::max({1-s(std::abs(h.age-.045f)/.071f),attack,release,.6f*h.bend});
         follow(h.edge,border,dt*70);
         const float accentGate=h.contact.next(dt,h.edge,gate>.18f && h.age>0);
 
@@ -188,33 +177,65 @@ public:
         float early = s(h.age/.14f)*(1-.55f*s((h.age-.35f)/.65f));
         activeRasp = knob[Rasp]*gate*(1-autom + autom*(.40f+.35f*late)*drive);
         activeGrowl = knob[Growl]*gate*(1-autom + autom*(.23f+.56f*early)*drive);
-        float ph = advance(h.roll,std::clamp(.07f*h.f0+44,48.f,85.f)*(1+.25f*w+.18f*b));
+        // Shared pressure replenishes on loud vowels and falls after contacts.
+        // Hysteresis allows a sustained note to alternate between rough and
+        // almost clear passages without opening and closing a hard audio gate.
+        tract.advance();
+        float open=tract.open, front=tract.front;
+        float supply=gate*(.22f+.78f*drive)*(.78f+.30f*open+.12f*attack);
+        follow(h.pressure,supply-.39f*h.contactLoad,dt*36);
+        float push=h.pressure+.23f*w+.38f*b-.17f*release+.12f*attack;
+        if (push>.64f) h.engaged=true;
+        if (push<.48f || h.gap>.035f) h.engaged=false;
+        follow(h.engagement,h.engaged ? 1.f : 0.f,dt*(h.engaged ? 79 : 43));
+        float tension=.43f+.64f*h.engagement+.17f*open;
+
+        // Group measured glottal cycles into a slower fold motion. Choose
+        // the next group length at a wrap, keeping phase continuous on bends.
+        float step=cycle-h.lastCycle;
+        h.lastCycle=cycle;
+        h.roll+=(step<0 ? step+1 : step)/h.divisor;
+        if (h.roll>=1) {
+            h.roll-=1;
+            float foldRate=41+12*h.pressure+10*w+8*b+10*s((h.f0-200)/160);
+            // Compliance changes at each contact. Avoid sustained integer
+            // subharmonics which can be heard as a second pitched voice.
+            float ratio=f/foldRate;
+            h.divisor=std::clamp(.65f*ratio+.35f*std::round(ratio)+.42f*fast,3.08f,14.f);
+        }
+        float ph=tau*h.roll+.14f*fast+.29f*w;
         // Keep shared phase and noise clocks running. Only the synthesis
         // filters sleep once the smoothed controls reach exact zero.
         const bool growl=knob[Growl]>0;
         const bool rasp=knob[Rasp]>0;
         const bool creak=knob[Creaking]>0;
         if (!rasp && h.hadRasp) { h.rasp={}; h.raspPower=0; }
-        if (!growl && h.hadGrowl) { h.growl={}; h.growlGrain={}; }
-        if (!creak && h.hadCreak) { h.creak={}; h.creakPower=0; }
+        if (!growl && h.hadGrowl) { h.growl={}; h.growlGrain={}; h.growlPower=h.growlLow=0; }
+        if (!creak && h.hadCreak) { h.creak={}; h.creakPower=h.recovery=0; }
         h.hadRasp=rasp;
         h.hadGrowl=growl;
         h.hadCreak=creak;
-        float roll = growl ? std::cos(ph)+.47f*std::cos(2*ph+.7f)+.18f*std::cos(3*ph+.5f) : 0;
-        float half = .5f*tau*(cycle+float(odd));
-        float rag = growl ? .5f*std::cos(half+1.65f*w+.55f*fast)+.53f*fast+.94f*grit : 0;
+        float pushFold=growl ? std::cos(ph) : 0;
+        float roll=growl ? pushFold+.39f*(pushFold*pushFold-.5f) : 0;
+        float rag=(.59f*fast+.96f*grit)*(1+.31f*roll);
         auto warp = [&](float ms, float gain) {
             float age = std::clamp(delay+.001f*ms/dt,1.f,2.f*delay);
             return residual.interpolate(age)*gain-e;
         };
-        // Preserve the original grain mixed into Growl, including when both
-        // controls are active. Rasp now shapes a different excitation.
+        // Growl keeps its own grain filter independent of Rasp.
         float rd=growl ? h.growlGrain.run(warp(.095f*rag+.071f*fleck,1+.69f*rag+.52f*fleck),k,cut,.68f) : 0;
-        float gd=growl ? h.growl.run(warp(.13f*std::sin(ph)+.06f*fleck,1+.8f*roll+.29f*grit+.29f*fleck),k,cut,.27f) : 0;
+        float gd=growl ? h.growl.run(warp(.113f*std::sin(ph)+.042f*fleck,1+.76f*roll+.31f*grit+.24f*fleck),k,cut,.69f) : 0;
         float core=x-follow(h.presence,x,bright);
         float sat=(std::tanh(1.7f*x/level+.27f)-.263625f)*level;
         float present=std::sqrt(follow(h.presenceP,core*core,energySpeed));
         float bite=core*(.55f*std::min(3.f,level/(present+.13f*level)))+1.45f*(sat-follow(h.sat,sat,mid));
+
+        // Compress vowel peaks more than their flanks. Removing the slow
+        // component leaves the upper harmonics of a narrower glottal pulse.
+        float compression=(2.2f+1.6f*open)*x/level+.58f;
+        float pressed=level*compression/std::sqrt(1+compression*compression);
+        float twang=pressed-follow(h.constriction,pressed,mid);
+        float edgeDrive=1.28f-.58f*s((present/level-.19f)/.3f);
 
         // Limit the added signal before applying the knob. This leaves the
         // dry fundamental untouched and preserves a useful depth range.
@@ -225,84 +246,143 @@ public:
         h.pulses.advance(cycle,f);
         float pos=cycle<.5f ? cycle : cycle-1;
         float flank=s((.48f-std::abs(pos))/.29f);
+        float clarity=s((present/level-.20f)/.34f);
         float raspChange=0,creakChange=0;
         if (rasp) {
             // Irregular clusters close more sharply under pressure. Width
             // and gain follow the same event, without a half-rate clock.
-            float cluster=.37f+.63f*s(.52f+.72f*w+.22f*b);
-            float depth=h.pulses.depth*cluster;
+            float cluster=.18f+.82f*s(.38f+.62f*w+.41f*b+.19f*drive+.18f*attack);
+            float depth=h.pulses.depth*cluster*tension;
             float close=depth*s(1-std::abs(pos)/(.22f+.24f*depth));
             float press=(.34f+.66f*drive)*close;
-            float gain=1+.40f*grit+.26f*fleck-1.10f*close+.46f*press*s(1-std::abs(pos)/.11f);
-            float delta=warp(.064f*fleck-.98f*press*pos,gain);
+            float grainDepth=(.09f+.45f*cluster)*(.81f+.45f*open);
+            float gain=1+grainDepth*(grit+.38f*fleck)-1.32f*close+.51f*press*s(1-std::abs(pos)/.11f);
+            float delta=warp(.036f*fleck-1.24f*press*pos,gain);
             float grain=h.rasp.run(delta,k,cut,.94f);
-            raspChange=limitChange(a*(1.18f*grain+(.26f+1.5f*close+.49f*grit+1.06f*fast)*bite),h.raspPower,.40f);
+            raspChange=limitChange(a*tension*((1.5f-.36f*front)*grain+(.14f+1.89f*close+.32f*grit+.41f*fast)*core
+                                  +(.18f+.15f*front+.60f*press+.14f*grit)*bite
+                                  +edgeDrive*(.27f+.56f*close+.45f*grit)*twang),h.raspPower,
+                                  .28f+.16f*h.engagement+.04f*attack);
         }
         if (creak) {
-            float pulse=h.pulses.gain*flank;
-            float shift=h.pulses.shift*flank-.19f*pulse*pos*1000/f;
-            float delta=warp(shift,1+.67f*pulse);
+            float pulse=(.38f*h.pulses.gain+1.12f*(h.pulses.depth-.57f))*flank;
+            // The pulse briefly changes the spectral tilt. It relaxes more
+            // slowly than the closure itself, within the accent window.
+            float squeeze=follow(h.recovery,std::max(0.f,-pulse),dt*210);
+            // Late closures lengthen into a release, then return to the
+            // original vowel timing before the accent is over.
+            float lag=accentGate*(.08f+.19f*release+.18f*squeeze)*std::min(1.f,245/f);
+            float shift=h.pulses.shift*flank*(.71f+.43f*open)-.23f*pulse*pos*1000/f+lag;
+            float delta=warp(shift,1+.92f*pulse-.32f*squeeze);
             float cd=h.creak.run(delta,k,cut,.88f);
-            float change=(.38f+.62f*h.edge)*(1.05f*cd+.74f*pulse*core+.19f*bite);
-            creakChange=accentGate*limitChange(change,h.creakPower,.30f);
+            float change=(.62f+.25f*h.edge+.10f*release+.23f*s(h.pressure))*((1.05f+.3f*open)*cd+pulse*(.09f*x+.92f*core)
+                        +(.23f+.74f*std::max(0.f,pulse)-1.36f*squeeze)*bite
+                        -(.58f+.54f*front)*squeeze*core
+                        +(.42f+1.15f*pulse)*twang);
+            creakChange=accentGate*limitChange(change,h.creakPower,.295f+.17f*clarity+.04f*release);
         }
 
         // Rattle has its own connected-vowel envelope and two time scales.
         float grain=noise(h.grain,109), drift=noise(h.drift,10), flutter=noise(h.flutter,940);
-        float group=advance(h.beat,(9.3f-4.1f*rise)*(1+.24f*b+.08f*w));
-        float rate=std::clamp(47+.04f*f+6*drive+9*drift+8*grain+5*fast,38.f,97.f);
-        float p=advance(h.pulse,rate);
-        float other=advance(h.other,std::clamp(1.34f*rate+11*w+7*fast,54.f,127.f));
-        float clarity=s((present/level-.20f)/.34f);
+        follow(h.effort,drive*(.43f+.57f*clarity),dt*16);
+        float rate=std::clamp(26+.045f*h.f0+8*drive+11*h.pressure+7*front
+                              +20*drift+9*grain+7*fast-6*activeGrowl*roll,23.f,98.f);
+        // A slow voice can reach one contact every other cycle. Keep the
+        // main contact rate below that lock and vary the opening per hit.
+        // Update the interval while the tract is open, away from the
+        // contact at phase zero. A deep hit allows more time for recovery.
+        float speed=std::min(rate,(.30f+.04f*drift+.02f*w)*h.f0);
+        h.pulse+=dt*speed/h.interval;
+        if (h.pulse>=.5f) {
+            h.pulse-=1;
+            h.interval=1+.22f*grain+.13f*fast+.17f*(h.intensity-.5f);
+        }
+        float p=tau*h.pulse;
         // Avoid sustained rattling during runs of short notes or quiet breath.
         float stable=1-.55f*h.bend;
-        float force=(.38f+.62f*clarity)*s((h.age-.065f)/.17f)*stable;
+        float force=(.68f+.32f*clarity)*s((h.age-.036f)/.117f)*stable;
         follow(h.intensity,force*drive,dt*38);
         float mix=(.21f+.79f*rise)*(.35f+.65f*s((h.age-.2f)/.61f));
         float rattle=0;
         if (knob[Rattle]>0) {
             if (!h.hadRattle) {
-                h.mid={}; h.high={};
-                h.bass=h.upper=h.lower=h.bassP=h.midP=h.highP=h.exciteLP=h.rattlePower=0;
+                tract.clear();
+                h.rattle={};
+                h.bass=h.bassP=h.rattlePower=h.rattleLow=0;
             }
-            float beat=s((std::cos(group)+.39f*std::sin(2*group)+.42f)/1.28f);
-            // Detuned motion can miss the opening entirely. A deeper hit
+            // Contact groups follow the vowel's pressure and brightness.
+            // Drift can break a group even when the singer holds a level note.
+            float beat=s(.39f*h.effort+.15f*drive+.28f*h.pressure+.41f*drift+.21f*w-.19f*release+.12f);
+            // Weak contacts can miss the opening entirely. A deeper hit
             // holds for longer and the rebound excites a different band.
-            float gap=.70f-.56f*beat-.10f*drive+.13f*w+.062f*grain;
-            float contact=s((.80f*std::cos(p)+.43f*std::cos(other+.43f)-gap)/1.08f);
+            float gap=.65f-.41f*beat-.15f*drive+.21f*w+.29f*grain;
+            float contact=s((std::cos(p+.17f*grain)+.085f*fast-gap)/1.14f);
             float slope=h.hadRattle ? (contact-h.closure)/(dt*1200) : 0;
             h.closure=contact;
             float hit=std::max(0.f,slope), lift=std::max(0.f,-slope);
-            float rough=speech.interpolate(delay+(1.7f*flutter+2.6f*grain+3*contact)/(48000*dt));
-            float excite=level*std::tanh((2.3f*rough+.7f*x)/level)*(.42f+1.5f*contact+2.7f*lift+.15f*flutter);
-            float bass=follow(h.bass,x,low), upper=follow(h.upper,x,hi), lower=follow(h.lower,x,mid);
-            auto ratio=[&](float& memory,float y){return std::sqrt(follow(memory,y*y,energySpeed))/level;};
-            float protect=1-.44f*s((ratio(h.bassP,bass)-.08f)/.25f);
-            float m=h.mid.run(excite,tau*dt*(960+353*rise+116*beat+45*grain),midRadius,level,energySpeed);
-            float t=h.high.run(excite,tau*dt*(2470+632*rise+168*beat+93*grain),highRadius,level,energySpeed);
-            m*=.12f+.88f*s((ratio(h.midP,upper-lower)-.04f)/.32f);
-            t*=.09f+.91f*s((ratio(h.highP,x-upper)-.025f)/.23f);
-            float edge=excite-follow(h.exciteLP,excite,mid);
-            float accent=(beat-.43f)*(.88f+.23f*w);
-            float scratch=core*(.24f*grain+2.8f*lift-2.5f*hit-1.7f*contact)+.14f*edge;
-            float brush=(upper-lower)*(.5f*beat+1.25f*lift)+core*(.67f*accent+.21f*beat)
-                       +(x-upper)*(.18f-2.f*contact+2.1f*lift);
-            float strike=(contact+.7f*hit)*(.44f+.56f*beat);
-            float melodic=(.19f+.32f*accent)*m+(.096f+.85f*strike+.75f*lift)*t+brush;
-            float strong=(.29f+.54f*accent)*m+(.15f+1.36f*strike+.94f*lift)*t+1.23f*brush;
+            // A partial obstruction changes the timing and amplitude of the
+            // excitation. The rebound goes through the same vowel as the lead.
             float character=knob[Character];
-            float movement=(1-character)*protect*(mix*melodic+scratch)
-                          +character*std::sqrt(protect)*(mix*strong+1.25f*scratch);
-            rattle=limitChange(2.1f*h.intensity*movement,h.rattlePower,.28f+.087f*character);
+            float catchDepth=contact*(.89f+.35f*character+.24f*beat);
+            float timing=.10f*catchDepth+.09f*hit-.15f*lift+.023f*flutter;
+            float gain=1-.78f*catchDepth+.78f*lift+.14f*grain+.17f*flutter;
+            float voice=h.rattle.run(warp(timing,gain),k,cut,.97f);
+            float bass=follow(h.bass,x,low);
+            float bassRatio=std::sqrt(follow(h.bassP,bass*bass,energySpeed))/level;
+            float protect=1-.29f*s((bassRatio-.12f)/.24f);
+            // Use the existing residual delay for a symmetric emphasis near
+            // 3 kHz. Both neighbours are in the ring. Unlike a causal
+            // high-pass, this stays in phase with the dry upper partials.
+            float air=.5f*x-.25f*(speech.at(delay-2)+speech.at(delay+2));
+            // Reopening accentuates existing upper partials. Avoid phase
+            // reversal during closure, which would mask the amplitude ripple.
+            float opening=contact*(1-contact)+(1.16f+.33f*drift)*lift;
+            // Each contact loads the lower resonance. Reopening releases
+            // a brighter, short-lived response shaped by the same vowel.
+            float ring=tract.rebound(core*(.65f*contact+hit),air*(opening+1.45f*lift));
+            float edge=core*(.1f*grain-.34f*catchDepth+.78f*lift-.25f*hit)
+                      +air*(2.36f*opening-.8f*contact-.53f*hit);
+            // Resonant low vowels otherwise turn the rebounds into a second
+            // low note. Let the attack ride the upper partials instead.
+            float brush=voice-.69f*follow(h.rattleLow,voice,mid);
+            // Rattle and Growl can reinforce one low beat. Crossfade the
+            // low part of the rebound out when Growl already supplies it.
+            float overlap=activeGrowl*knob[Rattle];
+            float movement=(.62f+.34f*mix)*(1-.68f*overlap)*brush+(.76f+.57f*character)*edge
+                          +(.32f+.46f*character)*(opening-.22f*contact)*bite
+                          +(1.65f+1.72f*character)*ring
+                          +edgeDrive*(.72f+.94f*character)*(opening+.14f*grain-.37f*contact)*twang;
+            float pressure=(.26f+.62f*beat+.18f*drive+.31f*tension)*(1.43f-.49f*clarity);
+            rattle=limitChange(2.08f*h.intensity*movement*protect*pressure,h.rattlePower,
+                               (.15f+.268f*beat)*(.77f+.22f*character));
         }
         h.hadRattle=knob[Rattle]>0;
+        float load=activeRasp*h.pulses.depth+activeGrowl*std::max(0.f,roll)
+                  +knob[Creaking]*accentGate+knob[Rattle]*h.intensity*h.closure;
+        follow(h.contactLoad,load,dt*92);
         if (!rasp && !growl && !creak && !h.hadRattle) return 0;
-        float weight=.59f+.41f*clarity;
-        float growlTrim=(.54f+.18f*s((f-115)/95))*(1-.18f*s((f-310)/140));
+        float weight=.77f+.23f*clarity;
+        // The same low pulse can dominate a high, sparse vowel. Transfer
+        // some of that energy to irregular grain as the register rises.
+        float growlChange=0;
+        if (growl) {
+            float highNote=s((h.f0-155)/195);
+            float rolling=(.73f-.32f*highNote)*(.72f+.42f*open+.21f*w);
+            // Colour the rebound with the sung vowel and keep most of the
+            // low fundamental out of its amplitude modulation.
+            float throat=gd-.91f*follow(h.growlLow,gd,cut);
+            float change=rolling*(throat+.26f*roll*core)+(.23f+.18f*highNote)*rd
+                         +(.14f+.16f*front+.25f*roll)*bite
+                         +edgeDrive*(.33f+.74f*roll+.13f*grit)*twang;
+            growlChange=limitChange(a*tension*change,h.growlPower,(.21f+.169f*h.engagement)*(1-.2f*highNote));
+        }
         float wet = weight*activeRasp*raspChange
-                  + weight*growlTrim*activeGrowl*a*(1.07f*gd+(.14f+.33f*roll)*bite+.12f*rd)
+                  + weight*activeGrowl*growlChange
                   + gate*(knob[Creaking]*creakChange
                          +knob[Rattle]*rattle);
+        // Reserve room for the lead when layers are stacked at full depth.
+        float layers=knob[Rasp]+knob[Growl]+knob[Rattle]+knob[Creaking]*accentGate;
+        wet*=1-.43f*s((layers-1.26f)/1.93f);
         float budget = 2.8f*std::min(level,std::sqrt(fastPower+1.e-12f));
         return budget*std::tanh(wet/budget);
     }

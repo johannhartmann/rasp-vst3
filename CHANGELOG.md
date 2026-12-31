@@ -1,5 +1,25 @@
 # Changes
 
+## 0.9.10 · Local development build
+
+- Couple all four textures through a shared pressure estimate and smooth transitions between light and firm contact.
+- Track three broad vowel regions from the LPC envelope. Shape Rasp grain and Creaking releases with the vowel.
+- Group Growl pulses by the estimated vocal cycle and remove the fixed half-rate modulation.
+- Vary Rattle contact spacing and excite two damped resonances on closure and reopening.
+- Preserve mono routing, parameter IDs, latency and the legacy engine. Existing modern presets can sound different.
+
+## 0.9.9 · Local development build
+
+- Let Rattle contacts follow the voice and emphasize upper harmonics on reopening. Reduce the shared low pulse when Growl and Rattle overlap.
+- Vary the grouping of Creaking pulses at vowel boundaries. Keep the 112 ms accent limit.
+- Preserve the solo Rasp and Growl settings, parameter IDs, latency and legacy processing. Modern sessions using Rattle or Creaking can sound different.
+
+## 0.9.8 · Local development build
+
+- Shape Rasp around individual closures and adapt Growl depth to the sung register.
+- Emphasize Creaking at vowel boundaries and vary Rattle contacts with vocal effort.
+- Reduce the added signal near full scale. Keep latency, automation, dry audio and legacy processing unchanged. Existing modern sessions can sound different.
+
 ## 0.9.7 · Local development build
 
 - Rename the plug-in and bundles to Throat Riot. Retain the VST3 class ID, automation keys, Rasp control and access to older presets.

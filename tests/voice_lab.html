@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Throat Riot · Voice Lab</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:dark;--bg:#141618;--panel:#1b1e20;--line:#393d40;--ink:#f4efe6;--muted:#a9afb0;--accent:#ff985b;--green:#99dcae}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+main{width:min(980px,94%);margin:clamp(16px,5vh,52px) auto}
+header,.row,.bar,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.bar,footer{justify-content:space-between}header{margin-bottom:20px}
+h1{font-size:clamp(25px,4vw,36px);letter-spacing:-1.6px;line-height:1;margin:0}h1 span{color:var(--accent);font-weight:400}
+small,footer,aside{color:var(--muted);font-size:13px}small,.num,output,.tag{font-family:Consolas,monospace;font-variant-numeric:tabular-nums}
+.tag{color:var(--green);font-size:12px;letter-spacing:1px}button,select,a{font:inherit;cursor:pointer;background:#272b2e;border:1px solid var(--line);border-radius:7px;color:inherit;padding:9px 14px;text-decoration:none}
+button:hover,a:hover,select:hover{border-color:var(--accent)}button:disabled{opacity:.42;cursor:default}
+button[aria-pressed=true],#play{background:var(--accent);color:#20150d;border-color:transparent;font-weight:650}
+.panel{padding:clamp(13px,3vw,26px);background:var(--panel);border:1px solid var(--line);border-radius:14px}
+#sources{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin:18px 0 6px}
+#sources button{font-size:15px;display:flex;align-items:center;justify-content:center;gap:9px}
+kbd{font:12px Consolas,monospace;border:1px solid;border-radius:4px;padding:1px 5px;opacity:.7}
+canvas{width:100%;height:130px;cursor:crosshair;display:block;margin:10px 0 17px;border-radius:6px}
+#play{width:110px}.row{gap:7px}#status{font-size:13px;color:var(--green)}
+#status.error{color:#ff8573}#metrics{display:grid;grid-template-columns:repeat(3,1fr);margin:19px 0 0;padding-top:15px;border-top:1px solid var(--line);gap:10px}
+#metrics b{display:block;font:18px/1.5 Consolas,monospace}
+#controls{display:grid;grid-template-columns:repeat(2,1fr);gap:19px 38px;margin:16px 0}
+#controls label{display:grid;grid-template-columns:85px 1fr 54px;gap:10px;align-items:center}
+input{width:100%;min-width:40px;accent-color:var(--accent);cursor:pointer}output{text-align:right;color:var(--accent)}#controls select{grid-column:span 2}
+footer{margin-top:14px}.num{min-width:51px}aside{margin-top:12px}#voice{font-weight:650}
+@media(max-width:720px){#controls{grid-template-columns:1fr}#sources{grid-template-columns:1fr 1fr}#metrics{grid-template-columns:1fr 1fr}footer{gap:5px}}
+@media(min-width:721px) and (max-height:820px){main{margin:16px auto}header{margin-bottom:14px}.panel{padding:16px 21px}canvas{height:105px}#controls{gap:12px 38px}#metrics{margin-top:12px;padding-top:10px}}
+</style>
+<main>
+<header><h1>Throat Riot <span>Voice Lab</span></h1><div class="tag">LOCAL &nbsp; / &nbsp; VST3 &nbsp; / &nbsp; 48 kHz MONO</div></header>
+<section class="panel">
+<div class="bar">
+<div class="row"><select id="voice" aria-label="Voice"></select><select id="preset" aria-label="Setting"></select></div>
+<div class="row"><span id="status" role="status">Loading…</span><button id="refresh">Render again</button></div>
+</div>
+<div id="sources"></div>
+<canvas id="wave" width="1800" height="260" aria-label="Waveform and play position"></canvas>
+<div class="bar">
+<div class="row"><button id="play" disabled>▶ Play</button><button id="reset" title="Return to loop start">↤</button><span id="clock" class="num">0.00 s</span></div>
+<div class="row">Loop <select id="region" aria-label="Loop region"></select><a id="download" hidden>Save WAV ↓</a></div>
+</div>
+<div id="metrics"></div>
+<aside><span id="level"></span> Orange marks show pitch estimates off by more than 50 cents or lost voicing. Check by ear.</aside>
+</section>
+<section class="panel" id="controls"></section>
+<footer><span id="build"></span><span>Space · Play / pause &nbsp; 1–4 · Switch in time</span></footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const voice=$('voice'), preset=$('preset'), region=$('region'), canvas=$('wave');
+const ctx=new AudioContext({sampleRate:48000}), g=canvas.getContext('2d');
+const regions={'Whole phrase':[0,9],'Hold':[.2,1.3],'Line':[1,2.7],'Burn':[2.9,4.35],'Take me':[4.23,5.55],'Home':[5.2,6.85],'Tonight':[6.45,8.65]};
+const titles={default:'Default · 35%',rasp:'Rasp · 75%',growl:'Growl · 70%',creak:'Creaking · 85%',rattle:'Rattle · Melodic',striking:'Rattle · Striking',mix:'Combined',final:'Voice setting'};
+const keys=['Dry','Baseline','Current','Cubase'];
+let report, buffers={}, active='Current', controls=[], presets, token=0, playing=false, nodes=[], startAt=0, offset=0;
+const range=()=>regions[region.value];
+const pos=()=>{const [a,b]=range();return playing ? a+((Math.max(0,ctx.currentTime-startAt)+offset-a)%(b-a)+(b-a))%(b-a) : offset};
+function pause(){
+  offset=pos();playing=false;
+  for(const [src,vol] of nodes){vol.gain.setTargetAtTime(0,ctx.currentTime,.004);src.stop(ctx.currentTime+.03)}
+  nodes=[];$('play').textContent='▶ Play';
+}
+function play(){
+  if(!buffers[active])return;
+  ctx.resume();
+  const [a,b]=range();
+  if(offset<a||offset>=b)offset=a;
+  startAt=ctx.currentTime+.025;
+  for(const [key,buffer] of Object.entries(buffers)){
+    const src=ctx.createBufferSource(),vol=ctx.createGain();
+    // Soften the cut at word boundaries without altering the exported WAV.
+    const rate=buffer.sampleRate, count=Math.round((b-a)*rate);
+    const loop=ctx.createBuffer(1,count,rate), samples=loop.getChannelData(0);
+    buffer.copyFromChannel(samples,0,Math.round(a*rate));
+    const fade=Math.round(.005*rate);
+    for(let i=0;i<fade;i++){samples[i]*=i/fade;samples[count-1-i]*=i/fade}
+    src.buffer=loop;src.loop=true;
+    vol.gain.value=0;vol.gain.setTargetAtTime(key===active?1:0,startAt,.004);
+    src.connect(vol).connect(ctx.destination);src.start(startAt,offset-a);
+    nodes.push([src,vol,key]);
+  }
+  playing=true;$('play').textContent='Ⅱ Pause';
+}
+function seek(t){const run=playing;pause();offset=t;if(run)play()}
+function select(key){
+  if(!buffers[key])return;
+  active=key;
+  for(const [,vol,k] of nodes)vol.gain.setTargetAtTime(key===k?1:0,ctx.currentTime,.004);
+  for(const b of $('sources').children){
+    b.disabled=!buffers[b.dataset.key];b.setAttribute('aria-pressed',String(b.dataset.key===key));
+  }
+  const m=report.clips[key];
+  const metrics=[['Raw peak · 4×',m.peak.toFixed(2)+' dBTP'],['Pitch within 50 cents',m.within.toFixed(2)+'%'],['Current vs baseline',report.changed?report.residual_db+' dB RMS':'Identical']];
+  $('metrics').innerHTML=metrics.map(([name,value])=>'<div><small>'+name+'</small><b>'+value+'</b></div>').join('');
+  $('level').textContent='Matched to '+m.matched.toFixed(1)+' LUFS.';
+  const link=$('download');link.hidden=false;link.href='data:audio/wav;base64,'+report.audio[key];
+  link.download=report.voice+'-'+Object.values(report.controls).join('-')+'-'+key+'.wav';
+  drawBase();
+}
+const base=document.createElement('canvas');base.width=1800;base.height=260;
+function drawBase(){
+  if(!buffers[active])return;
+  const c=base.getContext('2d'), data=buffers[active].getChannelData(0),[a,b]=range();
+  c.fillStyle='#111315';c.fillRect(0,0,1800,260);
+  c.fillStyle='#252c2d';c.fillRect(a*200,0,(b-a)*200,260);
+  c.fillStyle='#454a4b';for(let i=0;i<9;i++)c.fillRect(i*200,0,1,260);
+  for(let x=0;x<1800;x++){
+    let hi=0,lo=0;for(let i=x*240;i<(x+1)*240;i++){hi=Math.max(hi,data[i]);lo=Math.min(lo,data[i])}
+    c.fillStyle=x>=a*200&&x<b*200?'#abdcc2':'#64776f';
+    c.fillRect(x,128-hi*205,1,Math.max(1,(hi-lo)*205));
+  }
+  c.fillStyle='#ff985b';for(const frame of report.clips[active].flags)c.fillRect(frame*2+4,248,3,12);
+  paint();
+}
+function paint(){
+  const p=pos();g.drawImage(base,0,0);g.fillStyle='white';g.fillRect(p*200,0,3,260);
+  $('clock').textContent=p.toFixed(2)+' s';
+}
+function tick(){if(playing)paint();requestAnimationFrame(tick)}
+async function render(){
+  const id=++token;
+  $('status').className='';$('status').textContent='Rendering…';
+  const params=controls.map(el=>Number(el.value));
+  try{
+    const res=await fetch('/render',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({voice:voice.value,controls:params})});
+    const result=await res.json();if(id!==token)return;
+    if(!res.ok)throw Error(result.error);
+    const decoded={};
+    for(const [key,data] of Object.entries(result.audio)){
+      const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0));
+      decoded[key]=await ctx.decodeAudioData(bytes.buffer);
+    }
+    if(id!==token)return;
+    const run=playing;pause();buffers=decoded;report=result;
+    select(buffers[active]?active:'Current');if(run)play();
+    $('play').disabled=false;
+    $('status').textContent=result.voice+' · Ready';
+    $('build').textContent='Current '+result.versions[1]+' / '+result.hashes[1].slice(0,10)+' · '+result.latency[1]+' samples';
+  }catch(e){if(id===token){pause();buffers={};$('play').disabled=true;$('download').hidden=true;$('status').className='error';$('status').textContent=e.message}}
+}
+function recall(){
+  if(preset.value!=='custom'){
+    const values=presets[voice.value][preset.value];
+    controls.forEach((c,i)=>{c.value=values[i];if(c.nextElementSibling)c.nextElementSibling.value=c.value+'%'});
+  }
+  render();
+}
+async function init(){
+  const data=await (await fetch('/config')).json();presets=data.presets;
+  for(const name in presets)voice.add(new Option(name,name));
+  for(const key in presets[voice.value])preset.add(new Option(titles[key],key));
+  const effects=['Rasp','Growl','Creaking','Rattle · Melodic','Rattle · Striking'];
+  for(const [key,title,targets] of [
+    ['natural','0.9.10 melodic vocals',{Reeve:[55,50,68,50,40],Sophie:[55,50,68,50,40]}],
+    ['test','0.9.10 listening settings',{Reeve:[75,80,85,90,75],Sophie:[65,70,80,85,65]}],
+    ['limit','0.9.7 listening limits',{Reeve:[70,55,100,70,50],Sophie:[55,40,100,70,40]}]
+  ]){
+    const group=document.createElement('optgroup');group.label=title;
+    effects.forEach((effect,i)=>{
+      group.append(new Option(effect+' · '+key,key+i));
+      for(const name of Object.keys(presets)){
+        const values=[0,0,0,0,i===4?100:0,0];
+        values[Math.min(i,3)]=targets[name][i];
+        presets[name][key+i]=values;
+      }
+    });
+    preset.append(group);
+  }
+  presets.Reeve.blend=[58,41,68,43,0,26];
+  presets.Sophie.blend=[49,32,55,35,0,22];
+  preset.add(new Option('Blend · 0.9.10','blend'));
+  preset.add(new Option('Custom','custom'));preset.value='blend';
+  for(const key in regions)region.add(new Option(key,key));
+  keys.forEach((k,i)=>{
+    const b=document.createElement('button');b.dataset.key=k;
+    b.innerHTML='<kbd>'+(i+1)+'</kbd>'+(k==='Baseline'?'Ref '+data.version:k);
+    b.onclick=()=>select(k);$('sources').append(b);
+  });
+  data.controls.forEach((name,i)=>{
+    const label=document.createElement('label');label.textContent=name;
+    const el=document.createElement(i===4?'select':'input');label.append(el);
+    if(i===4){el.add(new Option('Melodic',0));el.add(new Option('Striking',100))}
+    else{el.type='range';el.min=0;el.max=100;label.append(document.createElement('output'))}
+    el.oninput=()=>{preset.value='custom';if(el.nextElementSibling)el.nextElementSibling.value=el.value+'%'};
+    el.onchange=render;controls.push(el);$('controls').append(label);
+  });
+  region.onchange=()=>{seek(range()[0]);drawBase()};
+  canvas.onclick=e=>{const t=9*e.offsetX/canvas.clientWidth;const [a,b]=range();if(t<a||t>=b)region.selectedIndex=0;seek(t);drawBase()};
+  $('reset').onclick=()=>{seek(range()[0]);paint()};
+  $('play').onclick=()=>playing?pause():play();
+  $('refresh').onclick=render;voice.onchange=recall;preset.onchange=recall;
+  document.onkeydown=e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey||e.repeat||e.target.tagName==='SELECT')return;
+    if(e.code==='Space'){e.preventDefault();$('play').click()}
+    if(/^[1-4]$/.test(e.key))select(keys[Number(e.key)-1]);
+  };
+  tick();recall();
+}
+init().catch(e=>{$('status').textContent=e.message});
+</script>
+</html>

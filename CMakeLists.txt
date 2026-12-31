@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(throat-riot VERSION 0.9.7 LANGUAGES C CXX)
+project(throat-riot VERSION 0.9.10 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)

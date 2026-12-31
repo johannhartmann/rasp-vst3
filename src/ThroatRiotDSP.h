@@ -165,7 +165,7 @@ class ThroatRiotDSP {
         tracking = smooth((m - 0.58f) / 0.30f);
     }
 
-    void analyseEnvelope() noexcept {
+    void analyseEnvelope(bool modern) noexcept {
         // Mild diagonal loading keeps a nearly sinusoidal vowel from producing
         // very narrow, high-gain synthesis resonances.
         std::array<double, order + 1> autocorrelation{}, a{}, next{};
@@ -195,6 +195,7 @@ class ThroatRiotDSP {
             a = next;
             error = std::max(1.e-12, error * (1.0 - reflection * reflection));
         }
+        if (modern) motion.tract.analyse(a);
     }
 
     void advanceCycle(float source, bool legacy) noexcept {
@@ -290,7 +291,7 @@ class ThroatRiotDSP {
         if (++hopClock >= hop) {
             hopClock = 0;
             if (filled >= maxLag + compareLength * pitchStride + 2) analysePitch(controls!=nullptr);
-            analyseEnvelope();
+            analyseEnvelope(controls!=nullptr);
         }
         period += periodSlew * (targetPeriod - period);
         float forward = pre, backward = pre;
@@ -319,7 +320,7 @@ class ThroatRiotDSP {
         gate += (wanted < gate ? gateRelease : gateAttack) * (wanted - gate);
 
         if (controls)
-            return motion.run(*controls,gate,period,cycle,odd,fastPower,slowPower,
+            return motion.run(*controls,gate,period,cycle,fastPower,slowPower,
                               speech,excitation,baseDelay,k);
         residualPower += residualSlew * (source * source - residualPower);
         // Full-band dry and the confidence gate are shared, but the two
@@ -447,7 +448,17 @@ public:
         if (++phaseInStride == stride) phaseInStride = 0;
         // Avoid arithmetic on the dry sample when the new effect is off.
         // This also preserves tiny floats with flush-to-zero active.
-        if (controls && wet==0.f) return fullInput.at(delay);
-        return fullInput.at(delay) + (controls ? wet : control * wet);
+        const float dry=fullInput.at(delay);
+        if (!controls) return dry + control*wet;
+        if (wet==0.f) return dry;
+
+        // Only bend peaks added by the effect, after full-rate reconstruction.
+        // Leave the dry path alone even for floating-point inputs above unity.
+        const float sum=dry+wet;
+        const float knee=std::max(.72f,std::abs(dry));
+        const float excess=std::abs(sum)-knee;
+        if (excess<=0) return sum;
+        const float room=std::max(0.f,.95f-knee);
+        return std::copysign(knee + room*excess/std::sqrt(room*room+excess*excess),sum);
     }
 };
