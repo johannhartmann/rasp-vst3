@@ -4,6 +4,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 
 START_NAMESPACE_DISTRHO
 using namespace rasp;
@@ -72,10 +73,16 @@ class RaspUI final : public UI {
     }
     DGL_NAMESPACE::NanoImage plate;
     bool attempted=false;
-    static constexpr Dial hardware[Count]{
-        {717,693,205,0xff682e},{2004,693,205,0xff4034},{1031,1185,127,0xff7342},
-        {1690,1185,127,0xff7342},{0,0,0,0},{1360,814,150,0xf6d452}};
-    static constexpr float displayY[Count]{933,933,1352,1352,0,1004};
+    // Knob center, light track, cap and readout in the 2720 x 1530 artwork.
+    // The photographed index angles differ even at the same knob value.
+    struct Hardware { float x,y,r,cap,initial,displayY,displayWidth; };
+    static constexpr Hardware hardware[Count]{
+        {729,681,211,178,3.940f,917,164},
+        {1990,681,211,178,2.117f,917,164},
+        {973,1184,140,112,2.135f,1350,124},
+        {1747,1184,140,112,2.135f,1350,124},
+        {},
+        {1360,859,169,138,4.712f,1054,140}};
 
     void loadPlate() {
         attempted=true;
@@ -111,56 +118,86 @@ class RaspUI final : public UI {
     void channel(int i) {
         auto d=hardware[i];
         float ratio=v[i]*.01f;
-        const float initial[]={4.015f,2.104f,2.125f,2.125f,0,2.11f};
-        const float radius[]={183,183,109,109,0,129};
-        const float y=displayY[i];
+        const float start=i<=Growl?2.31f:2.30f;
+        const float sweep=3*3.141593f-2*start;
         // Redraw the actual photographed cap with its index at the host value.
-        rotatePart(d.x,d.y,radius[i],2.35619f+4.71239f*ratio-initial[i]);
+        rotatePart(d.x,d.y,d.cap,start+sweep*ratio-d.initial);
+        lineCap(ROUND);
         auto arcAt=[&](float r,float w,float amount,int c) {
             if (amount<=0) return;
             beginPath(); strokeWidth(w); strokeColor(c>>16,c>>8&255,c&255);
-            arc(d.x,d.y,r,2.35619f,2.35619f+4.71239f*amount,CW); stroke();
+            arc(d.x,d.y,r,start,start+sweep*amount,CW); stroke();
         };
-        arcAt(d.r, i<=Growl?26:19,1,0x231815);
-        arcAt(d.r, i<=Growl?18:12,ratio,d.color);
-        arcAt(d.r, i<=Growl?7:4,ratio,0xffcb76);
-        if (i<=Growl) arcAt(d.r+25,7,active[i],0xffcf94);
-        if (keyboard && selected==i) arcAt(d.r+36,5,1,ink);
-        const float w=i==Rattle || i==Creaking ? 148.f:164.f;
-        box(d.x-w/2,y-26,w,52,8,0x1b1713);
+        // The illustration already shows a lit section on Rasp. Restore
+        // the unlit left rail from its opposite side before drawing the LEDs.
+        if (i==Rasp) {
+            save();
+            translate(2*d.x,0); scale(-1,1);
+            beginPath(); strokeWidth(39);
+            strokePaint(imagePattern(0,0,2720,1530,0,plate,1));
+            arc(d.x,d.y,d.r,4.712389f,start+sweep,CW); stroke();
+            restore();
+        }
+        float width=i<=Growl?23.f:17.f;
+        arcAt(d.r,width,ratio,i==Auto?0xd89e2c:0xed3823);
+        arcAt(d.r,width*.53f,ratio,i==Auto?0xffe073:0xff7857);
+        if (i<=Growl) arcAt(d.r,width*.28f,active[i],0xffe9ad);
+        if (keyboard && selected==i) arcAt(d.r+20,5,1,0x472517);
+        lineCap(BUTT);
+        const float w=d.displayWidth;
+        box(d.x-w/2,d.displayY-24,w,48,7,0x221916);
         char value[24];
         std::snprintf(value,sizeof(value),std::abs(v[i]-std::round(v[i]))<.01f?"%.0f %%":"%.1f %%",v[i]);
         bool typing=selected==i && !entry.empty();
-        label(d.x,y,typing?entry.c_str():value,39,typing?amber:0xf5dfbd);
+        const auto* text=typing?entry.c_str():value;
+        label(d.x,d.displayY,text,std::min(i<=Growl?49.f:44.f,w*1.65f/std::strlen(text)),typing?amber:0xf5dfbd);
     }
     void drawPlate() {
         save(); scale(getWidth()/2720.f,getHeight()/1530.f);
         beginPath(); rect(0,0,2720,1530); imageFill();
-        box(164,315,76,43,6,0x352e27);
+        // Complete the English "AUTOMATIC" label on the original green tape.
+        beginPath(); rect(1471,576,38,56); imageFill(-39,0);
+        save(); translate(1490,603); rotate(-.04f);
+        beginPath(); moveTo(11,-9);
+        bezierTo(11,-26,-11,-26,-11,-9);
+        lineTo(-11,9); bezierTo(-11,26,11,26,11,9);
+        strokeColor(17,17,14); strokeWidth(8); stroke(); restore();
         char version[20];
         std::snprintf(version,sizeof(version),"v%d.%d.%d",RASP_MAJOR,RASP_MINOR,RASP_PATCH);
-        label(202,336,version,21,0xf5e4bd);
+        label(1214,1490,version,26,0x312c24);
         bool same=true;
         for (unsigned i=0;i<Count;++i) same&=std::abs(v[i]-presets[preset].values[i])<.001f;
-        box(1106,198,508,83,4,0x201c17);
-        label(1360,237,failed?"SAVE FAILED":same?presets[preset].name.c_str():"CUSTOM",39,0xf7e4c2);
-        for (int j=0;j<5;++j) {
-            int c=j==4?0xff3f18:j==3?0xffa51b:0xecce5a;
+        if (!same || preset!=0 || failed) {
+            box(1094,211,532,74,6,0x261a16);
+            label(1360,247,failed?"SAVE FAILED":same?presets[preset].name.c_str():"CUSTOM",50,0xf7e4c2);
+        }
+        box(2267,197,80,162,9,0x2a1e19);
+        for (int j=0;j<6;++j) {
+            int c=j==5?0xff3f18:j>=3?0xffa51b:0xecce5a;
             float threshold=led[j];
-            light(2241,332-34.5f*j,12,c,input>threshold);
-            light(2280,332-34.5f*j,12,c,input>threshold*1.12f);
+            light(2287,342-25.4f*j,10,c,input>threshold);
+            light(2327,342-25.4f*j,10,c,input>threshold*1.12f);
         }
         for (int i : {Rasp,Growl,Auto,Creaking,Rattle}) channel(i);
-        if (v[Character]) rotatePart(2241,1211,64,3.141593f);
-        box(2310,1154,230,116,8,0x2a211b);
-        label(2425,1182,"[ MELODIC ]",29,v[Character]?ink:0xff9358);
-        label(2425,1240,"[ BOLD ]",29,v[Character]?0xff9358:ink);
+        if (!v[Character]) rotatePart(2282,1211,71,3.141593f);
+        // Fill from the bare enamel between the printed switch positions.
+        for (int j=0;j<2;++j) {
+            const float y=1174+76*j;
+            beginPath(); rect(2351,y-20,168,40);
+            fillPaint(imagePattern(0,y-1212*1.5f,2720,1530*1.5f,0,plate,1)); fill();
+            save(); translate(2435,y); scale(.73f,1);
+            const int c=(v[Character]==j)?0x9d261e:dark;
+            const auto* name=j?"[ STRIKING ]":"[ MELODIC ]";
+            label(-1,0,name,40,c);
+            label(1,0,name,40,c);
+            restore();
+        }
         if (keyboard) {
-            if (selected==Character) box(2311,1277,229,6,3,amber);
+            if (selected==Character) box(2350,1278,170,6,3,dark);
             if (selected==Prev) box(931,299,90,6,3,dark);
             if (selected==Next) box(1700,299,90,6,3,dark);
             if (selected==Save) box(1833,299,200,6,3,dark);
-            if (selected==Change) box(2350,357,210,6,3,amber);
+            if (selected==Change) box(2400,370,184,6,3,dark);
         }
         if (confirm) {
             box(715,510,1290,475,32,0x191510);
@@ -180,16 +217,17 @@ class RaspUI final : public UI {
             if (y>842 && y<932 && x>1430 && x<1820) return Confirm;
             return -1;
         }
-        if (y>115 && y<360 && x>=2330 && x<2570) return Change;
-        if (y>=183 && y<=295) {
+        if (y>130 && y<373 && x>=2380 && x<2600) return Change;
+        if (y>=193 && y<=300) {
             if (x>=920 && x<=1030) return Prev;
             if (x>=1690 && x<=1800) return Next;
             if (x>=1825 && x<=2040) return Save;
         }
-        if (x>=2170 && x<=2550 && y>=1140 && y<=1290) return Character;
+        if (x>=2210 && x<=2540 && y>=1138 && y<=1286) return Character;
         for (int i : {Rasp,Growl,Auto,Creaking,Rattle}) {
             auto d=hardware[i];
-            if (std::hypot(d.x-x,d.y-y)<d.r+26 || (std::abs(x-d.x)<86 && std::abs(y-displayY[i])<35)) return i;
+            if (std::hypot(d.x-x,d.y-y)<d.r+20 ||
+                (std::abs(x-d.x)<d.displayWidth/2+8 && std::abs(y-d.displayY)<33)) return i;
         }
         return -1;
     }
@@ -209,11 +247,15 @@ class RaspUI final : public UI {
     }
     float gripSize() const { return std::max(24.f,float(getWidth())*.034f); }
     bool inGrip(double x,double y) const {
+        if (usePlate()) {
+            const double px=x*2720/getWidth(), py=y*1530/getHeight();
+            return px>=2440 && py>=1240 && px+py>=3880;
+        }
         return x>=getWidth()-gripSize() && y>=getHeight()-gripSize();
     }
     void onNanoDisplay() override {
         if (!attempted) loadPlate();
-        if (usePlate()) {drawPlate();drawGrip();return;}
+        if (usePlate()) {drawPlate();return;}
         save();
         box(0,0,float(getWidth()),float(getHeight()),0,dark);
         translate(padding(),0);
@@ -255,7 +297,7 @@ class RaspUI final : public UI {
             box(391,429,256,38,8,dark);
             box(v[Character]?519:394,432,125,32,6,sea);
             label(456,448,"Melodic",15,v[Character]?dim:dark);
-            label(581,448,"Bold",15,v[Character]?dark:dim);
+            label(581,448,"Striking",15,v[Character]?dark:dim);
         }
         label(350,528,"Shift for fine control    ·    Number + Enter    ·    Double-click to reset",13,dim);
         restore();
@@ -273,7 +315,7 @@ class RaspUI final : public UI {
         if (legacy==value) return;
         legacy=value; confirm=false; selected=0; entry.clear(); repaint();
     }
-    static constexpr float led[5]={.007943282f,.025118864f,.079432823f,.25118864f,.79432823f};
+    static constexpr float led[]={.003981072f,.012589254f,.039810717f,.12589254f,.39810717f,.79432823f};
     int inputLights(float peak) const {
         if (!usePlate())
             return int(std::ceil(16*std::clamp(1+std::log10(std::max(peak,.0001f))/3,0.f,1.f)));
@@ -398,7 +440,7 @@ class RaspUI final : public UI {
         }
         lastClick=id; stamp=now;
         if (id==Character) {
-            if (usePlate() && px<2300) action(id);
+            if (usePlate() && px<2349) action(id);
             else set(id,usePlate()?float(py>=1210):float(x>=519));
         }
         else {drag=id; lastY=y; editParameter(id,true);}

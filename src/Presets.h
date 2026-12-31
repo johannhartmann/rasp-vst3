@@ -13,7 +13,7 @@ struct Preset { std::string name; Values values; };
 inline std::vector<Preset> factory() {
     return {{"40-A-DAY SMOKER",{35}}, {"Fine Grain",{24,0,0,0,0,32}},
             {"Melodic Roll",{12,48,0,0,0,54}}, {"Short Creak",{8,0,71}},
-            {"Rattle · Melodic",{0,0,0,81}}, {"Rattle · Bold",{0,0,0,78,1}}};
+            {"Rattle · Melodic",{0,0,0,81}}, {"Rattle · Striking",{0,0,0,78,1}}};
 }
 inline void writePreset(std::ostream& out,const Values& v) {
     out.imbue(std::locale::classic());

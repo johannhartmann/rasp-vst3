@@ -1,5 +1,10 @@
 # Changes
 
+## 0.9.7 · Local development build
+
+- Update the Throat Riot faceplate, knob positions, input meter and resize handle.
+- Show the stronger Rattle Character as Striking. Saved values, automation IDs and audio processing are unchanged.
+
 ## 0.9.6 · Local development build
 
 - Rasp shapes individual vocal pulses in irregular clusters. Growl retains its original grain and rolling motion.

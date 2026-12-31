@@ -38,7 +38,7 @@ protected:
         choices[0].value = 0;
         choices[0].label = "Melodic";
         choices[1].value = 1;
-        choices[1].label = "Bold";
+        choices[1].label = "Striking";
         p.enumValues.values = choices;
     }
     void initState(uint32_t, State& state) override {

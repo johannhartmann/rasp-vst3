@@ -27,7 +27,7 @@ See WINDOWS.md for hardware results. Start with at least 128 samples at 48 kHz o
 | Auto | 0% | Favors Growl early and Rasp later, within the selected amounts |
 | Creaking | 0% | Short accents on attacks, pitch changes and releases |
 | Rattle | 0% | Groups of pulses on sustained vowels |
-| Rattle Character | Melodic | Bold emphasizes the pulses |
+| Rattle Character | Melodic | Striking emphasizes the pulses (formerly Bold) |
 
 Drag vertically and hold Shift for fine adjustment. Double-click to reset. With keyboard focus, press Tab to move, use the arrows or type a percentage and press Enter. Some hosts reserve keyboard shortcuts. Drag the bottom-right handle to resize the editor at a fixed 16∶9 ratio.
 
