@@ -1,4 +1,4 @@
-# Contributing to Rasp
+# Contributing to Throat Riot
 
 Start with the [developer guide](docs/development.md) and [sound targets](concept.md). Contributions to the project code are under the MIT license. Keep source recordings, private renders, sessions and signing material out of Git.
 
@@ -13,28 +13,28 @@ git clone --no-checkout https://github.com/steinbergmedia/vst3sdk.git build/sdk
 git -C build/sdk checkout 3cdf9ca5d1f5b1b21e0a86832aa4abe55607bd96
 git -C build/sdk submodule update --init --depth 1 base cmake pluginterfaces public.sdk
 cmake -S tests/host -B build/host -A x64 "-DVST3_SDK:PATH=$PWD/build/sdk"
-cmake --build build/host --config Release --target rasp-host-tests
+cmake --build build/host --config Release --target throat-riot-host-tests
 $validator = (Get-ChildItem build/host -Filter validator.exe -Recurse -File | Select-Object -First 1).FullName
-$bundle = (Resolve-Path build/win/bin/Rasp.vst3).Path
-$probe = (Resolve-Path build/host/Release/rasp-host.exe).Path
+$bundle = (Resolve-Path build/win/bin/throat-riot.vst3).Path
+$probe = (Resolve-Path build/host/Release/throat-riot-host.exe).Path
 & $validator $bundle
-python scripts/check_pe.py x86_64 "$bundle/Contents/x86_64-win/Rasp.vst3" $probe $validator
+python scripts/check_pe.py x86_64 "$bundle/Contents/x86_64-win/throat-riot.vst3" $probe $validator
 python -m pip install numpy==2.3.5 scipy==1.17.0 pedalboard==0.9.26
 python tests/check_vst.py $bundle --host $probe --arch x86_64-win
 python tests/editor.py $bundle $probe
 python tests/check_vst.py $bundle
-./build/win/Release/rasp-modern.exe --paced
+./build/win/Release/throat-riot-modern.exe --paced
 ```
 
 The native signal tests require NumPy and SciPy. Pedalboard provides a second host on supported platforms. For macOS and Windows Arm, see the [platform workflow](.github/workflows/platform.yml).
 
 ```text
-rasp-host Rasp.vst3 input.f32 output.f32 48000 127 events.txt -
+throat-riot-host throat-riot.vst3 input.f32 output.f32 48000 127 events.txt -
 ```
 
 The host writes mono Float32 including latency and tail, plus JSON and a state file. Pass a saved `output.f32.state` instead of `-` to recall it. Each event line contains a sample offset, VST3 parameter ID and normalized value in chronological order. A positive block size splits processing at event boundaries. A negative size such as `-1024` sends multiple points per block in the VST3 queues. Compare the outputs to verify sample offsets, simultaneous changes and bypass. The DSP smooths parameter changes.
 
-`RASP_MIXED_BLOCKS=1` cycles through 32, 127, 1024, 1, 93, 64, 511, 3 and 240 frames up to the configured maximum. `RASP_OFFLINE=1` selects offline preparation and processing. The signal suite sets both options for the relevant comparisons. The Windows editor test uses `RASP_EDITOR_TEST=1` for size checks.
+`THROAT_RIOT_MIXED_BLOCKS=1` cycles through 32, 127, 1024, 1, 93, 64, 511, 3 and 240 frames up to the configured maximum. `THROAT_RIOT_OFFLINE=1` selects offline preparation and processing. The signal suite sets both options for the relevant comparisons. The Windows editor test uses `THROAT_RIOT_EDITOR_TEST=1` for size checks.
 
 ### Ten minutes in the Windows host
 
@@ -57,9 +57,9 @@ foreach ($file in 'portaudio.h','pa_asio.h') {
     Invoke-WebRequest "https://raw.githubusercontent.com/PortAudio/portaudio/v19.7.0/include/$file" -OutFile "build/portaudio/$file"
 }
 cmake -S tests/host -B build/host "-DPORTAUDIO_INCLUDE_DIR:PATH=$PWD/build/portaudio"
-cmake --build build/host --config Release --target rasp-host
-$env:RASP_PA_DLL = (Resolve-Path build/portaudio/_sounddevice_data/portaudio-binaries/libportaudio64bit-asio.dll).Path
-$env:RASP_ASIO_DRIVER = 'ASIO4ALL v2'
+cmake --build build/host --config Release --target throat-riot-host
+$env:THROAT_RIOT_PA_DLL = (Resolve-Path build/portaudio/_sounddevice_data/portaudio-binaries/libportaudio64bit-asio.dll).Path
+$env:THROAT_RIOT_ASIO_DRIVER = 'ASIO4ALL v2'
 & $probe $bundle build/vocals.f32 build/asio-short 48000 64 --asio 5
 if ($LASTEXITCODE) { throw 'ASIO short probe failed' }
 & $probe $bundle build/vocals.f32 build/asio-long 48000 64 --asio 600
@@ -81,10 +81,10 @@ On a single Windows processor group, compare normal affinity with a run excludin
 
 ```powershell
 try {
-    $env:RASP_TEST_EXCLUDE_CPU0 = '1'
+    $env:THROAT_RIOT_TEST_EXCLUDE_CPU0 = '1'
     & $probe $bundle build/vocals.f32 build/asio-exclude0 48000 64 --asio 600
 } finally {
-    $env:RASP_TEST_EXCLUDE_CPU0 = $null
+    $env:THROAT_RIOT_TEST_EXCLUDE_CPU0 = $null
 }
 & $probe $bundle build/vocals.f32 build/asio-normal 48000 64 --asio 600
 python tests/asio_report.py build/asio-exclude0.csv build/replay-long.csv
@@ -121,12 +121,12 @@ The Windows lifetime probe repeatedly creates 256 instances in one loaded module
 python -c "from pathlib import Path; p=Path('build'); (p/'short.f32').write_bytes((p/'vocals.f32').read_bytes()[:4096*4]); (p/'empty.txt').touch()"
 try {
     foreach ($order in 'sdk','controller-first') {
-        $env:RASP_LIFETIME_TEST = $order
+        $env:THROAT_RIOT_LIFETIME_TEST = $order
         & $probe $bundle build/short.f32 "build/$order.f32" 48000 64 build/empty.txt - > "build/$order.csv" 2> "build/$order.log"
         if ($LASTEXITCODE) { throw "Probe failed for $order" }
     }
 } finally {
-    Remove-Item Env:RASP_LIFETIME_TEST -ErrorAction SilentlyContinue
+    Remove-Item Env:THROAT_RIOT_LIFETIME_TEST -ErrorAction SilentlyContinue
 }
 Get-FileHash build/sdk.f32,build/controller-first.f32
 ```

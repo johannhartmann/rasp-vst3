@@ -1,20 +1,20 @@
 #include "DistrhoPlugin.hpp"
-#include "RaspDSP.h"
+#include "ThroatRiotDSP.h"
 #include "dsp/ScopedFlush.h"
 #include <cstring>
 
 START_NAMESPACE_DISTRHO
 
-class RaspPlugin final : public Plugin {
+class ThroatRiotPlugin final : public Plugin {
 public:
-    RaspPlugin() : Plugin(rasp::HostCount, 0, 1) {
-        for (unsigned i=0; i<rasp::Count; ++i) values[i] = rasp::parameters[i].initial;
+    ThroatRiotPlugin() : Plugin(throat_riot::HostCount, 0, 1) {
+        for (unsigned i=0; i<throat_riot::Count; ++i) values[i] = throat_riot::parameters[i].initial;
         sampleRateChanged(getSampleRate());
     }
-    rasp::Meters meters;
+    throat_riot::Meters meters;
 
 protected:
-    uint32_t getVersion() const override { return d_version(RASP_MAJOR, RASP_MINOR, RASP_PATCH); }
+    uint32_t getVersion() const override { return d_version(THROAT_RIOT_MAJOR, THROAT_RIOT_MINOR, THROAT_RIOT_PATCH); }
 
     void initAudioPort(bool input, uint32_t index, AudioPort& port) override {
         Plugin::initAudioPort(input, index, port);
@@ -22,15 +22,15 @@ protected:
     }
 
     void initParameter(uint32_t i, Parameter& p) override {
-        if (i==rasp::Bypass) { p.initDesignation(kParameterDesignationBypass); return; }
-        const auto& spec = rasp::parameters[i];
+        if (i==throat_riot::Bypass) { p.initDesignation(kParameterDesignationBypass); return; }
+        const auto& spec = throat_riot::parameters[i];
         p.name = spec.name;
         p.symbol = spec.key;
         p.ranges.min = 0;
         p.ranges.max = spec.maximum;
         p.ranges.def = spec.initial;
         p.hints = kParameterIsAutomatable;
-        if (i != rasp::Character) { p.unit = "%"; return; }
+        if (i != throat_riot::Character) { p.unit = "%"; return; }
         p.hints |= kParameterIsInteger;
         p.enumValues.count = 2;
         p.enumValues.restrictedMode = true;
@@ -54,13 +54,13 @@ protected:
             meters.legacy.store(std::strcmp(value,"legacy-02")==0);
     }
     float getParameterValue(uint32_t i) const override {
-        if (i==rasp::Bypass) return bypass.load()?1.f:0.f;
+        if (i==throat_riot::Bypass) return bypass.load()?1.f:0.f;
         return values[i].load(std::memory_order_relaxed);
     }
     void setParameterValue(uint32_t i, float value) override {
-        if (i==rasp::Bypass) bypass.store(value>=.5f);
-        if (i < rasp::Count && std::isfinite(value))
-            values[i].store(rasp::limit(i,value),std::memory_order_relaxed);
+        if (i==throat_riot::Bypass) bypass.store(value>=.5f);
+        if (i < throat_riot::Count && std::isfinite(value))
+            values[i].store(throat_riot::limit(i,value),std::memory_order_relaxed);
     }
     void sampleRateChanged(double rate) override {
         dsp.prepare(rate);
@@ -72,13 +72,13 @@ protected:
 
     void run(const float** inputs, float** outputs, uint32_t frames) override {
         const bool legacy = meters.legacy.load();
-        const rasp::ScopedFlush flush(!legacy);
+        const throat_riot::ScopedFlush flush(!legacy);
         if (oldMode != legacy) { dsp.reset(); oldMode = legacy; }
         const bool dry=bypass.load();
         if (fade<0 && frames>0) fade=float(dry);
-        rasp::Values v;
-        for (unsigned i=0; i<rasp::Count; ++i)
-            v[i] = getParameterValue(i) * (i==rasp::Character ? 1.f : .01f);
+        throat_riot::Values v;
+        for (unsigned i=0; i<throat_riot::Count; ++i)
+            v[i] = getParameterValue(i) * (i==throat_riot::Character ? 1.f : .01f);
         for (uint32_t frame = 0; frame < frames; ++frame) {
             float x = inputs[0][frame];
             if (!std::isfinite(x)) x = 0;
@@ -94,17 +94,17 @@ protected:
     }
 
 private:
-    std::atomic<float> values[rasp::Count]{};
+    std::atomic<float> values[throat_riot::Count]{};
     std::atomic<bool> bypass{false};
     float fade=-1, fadeStep=0;
     bool oldMode = false;
     float peak = 0, decay = 0;
-    RaspDSP dsp;
+    ThroatRiotDSP dsp;
 };
 
-const rasp::Meters* readMeters(void* plugin) {
-    return plugin ? &static_cast<RaspPlugin*>(static_cast<Plugin*>(plugin))->meters : nullptr;
+const throat_riot::Meters* readMeters(void* plugin) {
+    return plugin ? &static_cast<ThroatRiotPlugin*>(static_cast<Plugin*>(plugin))->meters : nullptr;
 }
-Plugin* createPlugin() { return new RaspPlugin(); }
+Plugin* createPlugin() { return new ThroatRiotPlugin(); }
 
 END_NAMESPACE_DISTRHO

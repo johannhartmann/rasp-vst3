@@ -1,28 +1,28 @@
-# Rasp VST3
+# Throat Riot VST3
 
 <!-- web -->
-[![Build and verify Rasp](https://github.com/johannhartmann/rasp-vst3/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/johannhartmann/rasp-vst3/actions/workflows/build.yml)
+[![Build and verify Throat Riot](https://github.com/johannhartmann/throat-riot/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/johannhartmann/throat-riot/actions/workflows/build.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-346650)](LICENSE)
 
 [Installation](#windows) · [Controls](#controls) · [Build](#build-from-source) · [Development](docs/development.md) · [Changelog](CHANGELOG.md)
 <!-- /web -->
 
-Rasp adds grain and a lower rolling texture to a dry, monophonic vocal. Look for **Rasp** by **Rasp Audio** in your host. The faceplate reads **Throat Riot**.
+Throat Riot adds grain and a lower rolling texture to a dry, monophonic vocal. Look for **Throat Riot** by **Throat Riot Audio** in your host.
 
 <!-- web -->
-![Rasp editor with the 40-a-Day Smoker preset, 35% Rasp and Melodic character](docs/screenshots/default.png)
+![Throat Riot editor with the 40-a-Day Smoker preset, 35% Rasp and Melodic character](docs/screenshots/default.png)
 
 ## First take
 
-1. Insert Rasp on a **mono vocal track** before reverb and delay. Start with the default 35% Rasp.
+1. Insert Throat Riot on a **mono vocal track** before reverb and delay. Start with the default 35% Rasp.
 2. Hold a vowel. Turn Rasp down and raise Growl until you hear a second pulse under the note.
 3. Add Creaking for the starts and ends of notes. Try Rattle on longer vowels and switch between Melodic and Striking.
 
-Rasp reports 96 samples of latency at 48 kHz (2 ms). Compare at matched loudness with host bypass.
+Throat Riot reports 96 samples of latency at 48 kHz (2 ms). Compare at matched loudness with host bypass.
 
 ## Downloads
 
-Use [Releases](https://github.com/johannhartmann/rasp-vst3/releases) for signed packages when available. Until then, [build locally](#build-from-source). Actions artifacts are unsigned test builds.
+Use [Releases](https://github.com/johannhartmann/throat-riot/releases) for signed packages when available. Until then, [build locally](#build-from-source). Actions artifacts are unsigned test builds.
 
 | Platform | VST3 package |
 |---|---|
@@ -31,20 +31,22 @@ Use [Releases](https://github.com/johannhartmann/rasp-vst3/releases) for signed 
 
 ### macOS
 
-Run the signed PKG to install under `/Library/Audio/Plug-Ins/VST3/`. For a local build, copy `build/mac/bin/Rasp.vst3` to `~/Library/Audio/Plug-Ins/VST3/` with the host closed. Keep one copy. Restart the host and rescan.
+Move any previous `Rasp.vst3` outside the scan paths before installing. Run the signed PKG to install under `/Library/Audio/Plug-Ins/VST3/`. For a local build, copy `build/mac/bin/throat-riot.vst3` to `~/Library/Audio/Plug-Ins/VST3/` with the host closed. Keep one copy. Restart the host and rescan.
 <!-- /web -->
 
 ## Windows
 
-Cubase 16 lists Rasp under **Distortion → Mono → Rasp**.
+In Cubase, look under **Distortion → Mono → Throat Riot**.
 
 <!-- package-info -->
 Local development packages are unsigned. The x64 build runs on Intel and AMD. The combined package also contains ARM64 and Arm64EC modules for testing on Windows 11 Arm.
 <!-- /package-info -->
 
-Extract the ZIP. With the host closed, copy the **entire** `Rasp.vst3` folder to `%LOCALAPPDATA%\Programs\Common\VST3\` or install system-wide under `C:\Program Files\Common Files\VST3\`. Keep one copy in the search paths. Restart or rescan in Cubase and add Rasp as an insert on a mono audio track.
+Extract the ZIP. With the host closed, copy the **entire** `throat-riot.vst3` folder to `%LOCALAPPDATA%\Programs\Common\VST3\` or install system-wide under `C:\Program Files\Common Files\VST3\`. Keep one copy in the search paths. Restart or rescan in Cubase and add Throat Riot as an insert on a mono audio track.
 
-For updates, close all hosts and back up the old bundle outside the search paths. From the extracted ZIP, run `./scripts/install.ps1 -Bundle ./Rasp.vst3`. Add `-Update` to back up the old version under `%LOCALAPPDATA%\Rasp\Backups`. To uninstall, close the host and move the bundle out of the scan path. To roll back, restore the previous bundle and open a backup of your original project.
+**Upgrading from Rasp** — The VST3 class ID is unchanged. Use `-Update` below to move the previous bundle to a backup. For a manual installation, move the old bundle outside the scan paths first.
+
+For updates, close all hosts and back up the old bundle outside the search paths. From the extracted ZIP, run `./scripts/install.ps1 -Bundle ./throat-riot.vst3`. Add `-Update` to back up the old version under `%LOCALAPPDATA%\throat-riot\Backups`. To uninstall, close the host and move the bundle out of the scan path. To roll back, restore the previous bundle and open a backup of your original project.
 
 See [WINDOWS.md](WINDOWS.md) for hardware results. Start with at least 128 samples at 48 kHz on the test PC. In a previous 128-sample run the plug-in met its deadline but one host callback ran late. Two 64-sample runs gave different results. Native Windows Arm and macOS release testing is still pending.
 
@@ -72,9 +74,9 @@ Drag vertically and hold Shift for fine adjustment. Double-click to reset. With 
 
 IN shows the mono input. The outer arcs show active modulation. Watch output levels in the host when combining strong settings. Set all four textures to zero for the latency-aligned dry signal, or use host bypass.
 
-Browse presets with the arrows. SAVE creates a numbered file in `%APPDATA%\Rasp\Presets` or `~/Library/Application Support/Rasp/Presets`. Projects store parameter values independently of these files.
+Browse presets with the arrows. SAVE creates a numbered file in `%APPDATA%\throat-riot\Presets` or `~/Library/Application Support/throat-riot/Presets`. The editor also reads .rasp files from the previous preset directory as imported presets. Projects store parameter values independently of these files.
 
-**Legacy projects** reopen in Rasp 0.2 mode, which blends Rasp into Growl above 65%. Stop playback and save a copy before switching. Switching changes the response to automation and resets the additional controls.
+**Legacy projects** reopen in 0.2 compatibility mode, which blends Rasp into Growl above 65%. Stop playback and save a copy before switching. Switching changes the response to automation and resets the additional controls.
 
 ## Build from source
 
@@ -84,18 +86,18 @@ Use Git, C++17 and CMake 3.25 or newer. Windows requires Visual Studio with Desk
 
 ```powershell
 cmake -S . -B build/win -G "Visual Studio 17 2022" -A x64
-cmake --build build/win --config Release --target Rasp-vst3 rasp-modern rasp-dsp-check
+cmake --build build/win --config Release --target throat-riot-vst3 throat-riot-modern throat-riot-dsp-check
 ctest --test-dir build/win -C Release --output-on-failure
 ./scripts/install.ps1
 ```
 
-The Windows bundle is `build/win/bin/Rasp.vst3`. Use separate build directories with `-A ARM64` and `-A ARM64EC`. The PE check examines hybrid metadata. For macOS, install Xcode and Ninja.
+The Windows bundle is `build/win/bin/throat-riot.vst3`. Use separate build directories with `-A ARM64` and `-A ARM64EC`. The PE check examines hybrid metadata. For macOS, install Xcode and Ninja.
 
 ```sh
 cmake -S . -B build/mac -G Ninja -DCMAKE_BUILD_TYPE=Release '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-cmake --build build/mac --target Rasp-vst3 rasp-modern rasp-dsp-check
+cmake --build build/mac --target throat-riot-vst3 throat-riot-modern throat-riot-dsp-check
 ctest --test-dir build/mac --output-on-failure
-lipo build/mac/bin/Rasp.vst3/Contents/MacOS/Rasp -archs
+lipo build/mac/bin/throat-riot.vst3/Contents/MacOS/throat-riot -archs
 ```
 
 ## Project documentation
@@ -104,4 +106,4 @@ See the [contributor guide](CONTRIBUTING.md), [release process](RELEASE.md), [Wi
 
 ## License
 
-The project code and [artwork](plugin/rasp.jpeg) are [MIT licensed](LICENSE), copyright (c) Johann Hartmann. [DPF, travesty, DGL, Pugl, NanoVG and fonts](plugin/NOTICES.txt) retain their own licenses. The Steinberg SDK host is for testing only. See the terms for [examples](examples/README.md) and [reference recordings](research/references/README.md). Never ship CVT, EMVD, user recordings or derived listening files in a binary package.
+The project code and [artwork](plugin/throat-riot.jpeg) are [MIT licensed](LICENSE), copyright (c) Johann Hartmann. [DPF, travesty, DGL, Pugl, NanoVG and fonts](plugin/NOTICES.txt) retain their own licenses. The Steinberg SDK host is for testing only. See the terms for [examples](examples/README.md) and [reference recordings](research/references/README.md). Never ship CVT, EMVD, user recordings or derived listening files in a binary package.

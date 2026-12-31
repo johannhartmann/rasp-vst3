@@ -1,4 +1,4 @@
-Rasp code and rasp.jpeg artwork © Johann Hartmann, MIT. See LICENSE.txt.
+Throat Riot code and throat-riot.jpeg artwork © Johann Hartmann, MIT. See LICENSE.txt.
 DPF and DGL © 2012-2026 Filipe Coelho <falktx@falktx.com>.
 travesty © 2021-2026 Filipe Coelho <falktx@falktx.com>.
 The ISC terms in DPF-LICENSE.txt apply to both. The private VST3 adapter

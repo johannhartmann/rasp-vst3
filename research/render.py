@@ -11,8 +11,8 @@ from grain import render_full_voice, render_low_grain
 
 HERE = Path(__file__).resolve().parent
 DRY_TAKE = HERE.parent / "examples" / "input" / "ahh.wav"
-LOW_COMPARISON = "Rasp-Ah-Low-Grain.wav"
-FULL_COMPARISON = "Rasp-Ah-Full-Edge.wav"
+LOW_COMPARISON = "throat-riot-Ah-Low-Grain.wav"
+FULL_COMPARISON = "throat-riot-Ah-Full-Edge.wav"
 
 
 def pcm16(samples):
@@ -74,9 +74,9 @@ def main():
     for name, mix in [(LOW_COMPARISON, low_mix), (FULL_COMPARISON, full_mix)]:
         wavfile.write(args.out / name, rate, mix)
     if args.verify:
-        verify("Rasp-Ah-Vocal-Texture.wav", stages["intrinsic"], rate, section=3)
-        verify("Rasp-Ah-Edge-and-Body.wav", stages["edge"], rate, section=1)
-        verify("Rasp-Ah-Edge-and-Body.wav", body, rate, section=2)
+        verify("throat-riot-Ah-Vocal-Texture.wav", stages["intrinsic"], rate, section=3)
+        verify("throat-riot-Ah-Edge-and-Body.wav", stages["edge"], rate, section=1)
+        verify("throat-riot-Ah-Edge-and-Body.wav", body, rate, section=2)
         verify(LOW_COMPARISON, low_mix, rate)
         verify(FULL_COMPARISON, full_mix, rate)
 

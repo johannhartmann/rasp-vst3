@@ -2,7 +2,7 @@
 #include "Controls.h"
 #include <cstdint>
 
-namespace rasp {
+namespace throat_riot {
 // A contact can start only once per detected edge. Allow the singer to
 // settle before rearming, even if a sustained bend keeps the detector high.
 struct CreakAccent {

@@ -7,10 +7,10 @@
 #include <cstring>
 
 START_NAMESPACE_DISTRHO
-using namespace rasp;
+using namespace throat_riot;
 const Meters* readMeters(void* plugin);
 
-class RaspUI final : public UI {
+class ThroatRiotUI final : public UI {
     static constexpr int ink=0xf4eee2, dim=0xa9b2b0, panel=0x202727, track=0x394340,
                          dark=0x121818, amber=0xffb665, sea=0x65dec5;
     enum Action { Prev=Count, Next, Save, Change, Back, Confirm };
@@ -90,7 +90,7 @@ class RaspUI final : public UI {
         if (!path) return;
         try {
             auto dir=std::filesystem::u8path(path).parent_path().parent_path()/"Resources";
-            auto file=dir/"rasp.jpeg";
+            auto file=dir/"throat-riot.jpeg";
             if (!std::filesystem::is_regular_file(file)) return;
             const auto size=std::filesystem::file_size(file);
             if (!size || size>16000000) return;
@@ -163,7 +163,7 @@ class RaspUI final : public UI {
         lineTo(-11,9); bezierTo(-11,26,11,26,11,9);
         strokeColor(17,17,14); strokeWidth(8); stroke(); restore();
         char version[20];
-        std::snprintf(version,sizeof(version),"v%d.%d.%d",RASP_MAJOR,RASP_MINOR,RASP_PATCH);
+        std::snprintf(version,sizeof(version),"v%d.%d.%d",THROAT_RIOT_MAJOR,THROAT_RIOT_MINOR,THROAT_RIOT_PATCH);
         label(1214,1490,version,26,0x312c24);
         bool same=true;
         for (unsigned i=0;i<Count;++i) same&=std::abs(v[i]-presets[preset].values[i])<.001f;
@@ -201,13 +201,13 @@ class RaspUI final : public UI {
         }
         if (confirm) {
             box(715,510,1290,475,32,0x191510);
-            label(1360,600,"RASP 0.2   /   LEGACY PROJECTS",49,amber);
+            label(1360,600,"THROAT RIOT   /   LEGACY PROJECTS",45,amber);
             label(1360,703,"Legacy mode blends Rasp into Growl above 65%.",39);
             label(1360,765,"Stop playback and save a copy before switching.",34);
             box(900,842,390,90,10,selected==Back?amber:ink);
             box(1430,842,390,90,10,selected==Confirm?amber:ink);
             label(1095,887,"Cancel",39,dark);
-            label(1625,887,"Load Rasp 0.2",39,dark);
+            label(1625,887,"Load legacy",39,dark);
         }
         restore();
     }
@@ -261,12 +261,12 @@ class RaspUI final : public UI {
         translate(padding(),0);
         scale(zoom(),zoom());
         box(0,0,700,550,0,dark);
-        label(62,34,"RASP",26,amber);
+        label(78,34,"THROAT RIOT",18,amber);
         label(562,34,"IN",12,dim);
         float p=std::clamp(1+std::log10(std::max(input,.0001f))/3,0.f,1.f);
         for (int i=0;i<16;++i) box(582+6*i,26,4,16,1,p*16>i?(i==15?amber:sea):track);
         if (legacy) {
-            label(350,34,"Rasp 0.2   /   Compatibility mode",16);
+            label(350,34,"0.2   /   Compatibility mode",16);
             drawDial(Rasp);
             label(350,342,"Rasp blends into Growl above 65%",17);
             if (confirm) {
@@ -368,7 +368,7 @@ class RaspUI final : public UI {
             for (int i=1;i<=128;++i) {
                 auto name="User "+std::to_string(i);
                 std::error_code ec;
-                std::filesystem::create_hard_link(temp/"data",dir/(name+".rasp"),ec);
+                std::filesystem::create_hard_link(temp/"data",dir/(name+".throat-riot"),ec);
                 if (ec==std::errc::file_exists) continue;
                 if (ec) return;
                 presets.push_back({name,v});
@@ -499,18 +499,19 @@ class RaspUI final : public UI {
         repaint(); return true;
     }
 public:
-    RaspUI() : UI(1088,612) {
+    ThroatRiotUI() : UI(1088,612) {
         loadSharedResources();
 
         setGeometryConstraints(800,450,true);
         const double scale=std::max(1.,getScaleFactor());
         setSize(uint(1088*scale),uint(612*scale));
-        try {
-            auto dir=presetDirectory();
-            if (dir.empty() || !std::filesystem::is_directory(dir)) return;
+        for (bool previous : {false,true}) try {
+            auto dir=presetDirectory(previous);
+            if (dir.empty() || !std::filesystem::is_directory(dir)) continue;
             std::vector<std::filesystem::path> paths;
             for (const auto& file:std::filesystem::directory_iterator(dir)) {
-                if (file.path().extension()==".rasp" && file.is_regular_file() && file.file_size()<=4096)
+                if (file.path().extension()==(previous ? ".rasp" : ".throat-riot") &&
+                    file.is_regular_file() && file.file_size()<=4096)
                     paths.push_back(file.path());
             }
             // Older versions used localized file names. Keep these readable
@@ -523,11 +524,11 @@ public:
                 std::ifstream in(path,std::ios::binary);
                 Values data;
                 auto name=path.stem().u8string();
-                if (name.rfind("User ",0)!=0) name="Imported "+std::to_string(presets.size()+1);
+                if (previous || name.rfind("User ",0)!=0) name="Imported "+std::to_string(presets.size()+1);
                 if (readPreset(in,data)) presets.push_back({name,data});
             }
         } catch (const std::filesystem::filesystem_error&) {}
     }
 };
-UI* createUI() { return new RaspUI(); }
+UI* createUI() { return new ThroatRiotUI(); }
 END_NAMESPACE_DISTRHO

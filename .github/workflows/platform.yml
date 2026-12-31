@@ -35,37 +35,39 @@ jobs:
       - run: git rev-parse HEAD
       - run: cmake --version
       - if: runner.os == 'Windows'
+        shell: pwsh
         run: |
           cmake -S . -B build -A $env:VS_ARCH
       - if: runner.os == 'macOS'
         run: |
           test "$(uname -m)" = "$ARCH"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-      - run: cmake --build build --config Release --parallel 3 --target Rasp-vst3 rasp-dsp-check rasp-modern
-      - run: python scripts/check_resources.py build/bin/Rasp.vst3
+      - run: cmake --build build --config Release --parallel 3 --target throat-riot-vst3 throat-riot-dsp-check throat-riot-modern
+      - run: python scripts/check_resources.py build/bin/throat-riot.vst3
       - if: runner.os == 'Windows' && matrix.arch == 'x86_64'
-        run: python tests/check_package.py build/bin/Rasp.vst3
+        run: python tests/check_package.py build/bin/throat-riot.vst3
       - if: runner.os == 'Windows' && matrix.arch == 'x86_64'
         name: Isolated installer test with a mock legacy bundle
+        shell: pwsh
         run: |
           $old = 'build/fixture/Rasp.vst3'
           New-Item -ItemType Directory -Path "$old/Contents/x86_64-win","$old/Contents/Resources"
           Set-Content -LiteralPath "$old/Contents/x86_64-win/Rasp.vst3" -Value 'installer test only'
           Copy-Item -LiteralPath plugin/DPF-LICENSE.txt -Destination "$old/Contents/Resources/"
-          ./tests/install.ps1 -Bundle build/bin/Rasp.vst3 -Previous $old
+          ./tests/install.ps1 -Bundle build/bin/throat-riot.vst3 -Previous $old
       - run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
       - if: runner.os == 'macOS'
         working-directory: build/bin
-        run: ditto -c -k --keepParent Rasp.vst3 "Rasp-macOS-$ARCH.zip"
+        run: ditto -c -k --keepParent throat-riot.vst3 "throat-riot-macOS-$ARCH.zip"
       - if: runner.os == 'Windows'
         working-directory: build/bin
-        run: cmake -E tar cf "Rasp-${{ runner.os }}-${{ matrix.arch }}.zip" --format=zip Rasp.vst3
+        run: cmake -E tar cf "throat-riot-${{ runner.os }}-${{ matrix.arch }}.zip" --format=zip throat-riot.vst3
       - working-directory: build/bin
-        run: cmake -E sha256sum "Rasp-${{ runner.os }}-${{ matrix.arch }}.zip"
+        run: cmake -E sha256sum "throat-riot-${{ runner.os }}-${{ matrix.arch }}.zip"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          path: build/bin/Rasp-*.zip
-          name: Rasp-${{ runner.os }}-${{ matrix.arch }}
+          path: build/bin/throat-riot-*.zip
+          name: throat-riot-${{ runner.os }}-${{ matrix.arch }}
           retention-days: 7
           if-no-files-found: error
 
@@ -84,26 +86,27 @@ jobs:
       - run: python -m pip install pefile==2024.8.26
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          pattern: Rasp-Windows-*
+          pattern: throat-riot-Windows-*
           merge-multiple: true
           path: inputs
       - name: Assemble and verify all three Windows modules
+        shell: pwsh
         run: |
           python tests/test_signing.py
           if ($LASTEXITCODE) {exit $LASTEXITCODE}
           foreach ($kind in 'x86_64','arm64','arm64ec') {
-            Expand-Archive -LiteralPath "inputs/Rasp-Windows-$kind.zip" -DestinationPath "inputs/$kind"
+            Expand-Archive -LiteralPath "inputs/throat-riot-Windows-$kind.zip" -DestinationPath "inputs/$kind"
           }
-          $paths = @('inputs/x86_64/Rasp.vst3','--arm64','inputs/arm64/Rasp.vst3','--arm64ec','inputs/arm64ec/Rasp.vst3')
+          $paths = @('inputs/x86_64/throat-riot.vst3','--arm64','inputs/arm64/throat-riot.vst3','--arm64ec','inputs/arm64ec/throat-riot.vst3')
           python scripts/package.py @paths --out combined
           if ($LASTEXITCODE) {exit $LASTEXITCODE}
           $zip = (Get-ChildItem combined -Filter '*.zip' -File -ErrorAction Stop).FullName
           python tests/check_package.py @paths --archive $zip
           if ($LASTEXITCODE) {exit $LASTEXITCODE}
-          ./tests/signing.ps1 -Bundle combined/Rasp.vst3
+          ./tests/signing.ps1 -Bundle combined/throat-riot.vst3
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: Rasp-Windows-combined
+          name: throat-riot-Windows-combined
           path: |
             combined/*.zip
             combined/SHA256SUMS
@@ -149,42 +152,44 @@ jobs:
       - if: matrix.pedal
         run: python -m pip install --only-binary=":all:" pedalboard==0.9.26
       - if: runner.os == 'Windows'
+        shell: pwsh
         run: |
           cmake -S tests/host -B host -A $env:VS_ARCH "-DVST3_SDK:PATH=$PWD/.ci-sdk"
       - if: runner.os == 'macOS'
         run: |
           test "$(uname -m)" = "$ARCH"
           cmake -S tests/host -B host -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="$ARCH" -DVST3_SDK:PATH="$PWD/.ci-sdk"
-      - run: cmake --build host --config Release --parallel 3 --target rasp-host-tests
+      - run: cmake --build host --config Release --parallel 3 --target throat-riot-host-tests
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: runner.os == 'Windows'
         with:
-          name: Rasp-Windows-${{ matrix.arch }}
+          name: throat-riot-Windows-${{ matrix.arch }}
           path: single
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: runner.os == 'Windows'
         with:
-          name: Rasp-Windows-combined
+          name: throat-riot-Windows-combined
           path: combined
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: runner.os == 'macOS'
         with:
-          name: Rasp-macOS-arm64
+          name: throat-riot-macOS-arm64
           path: universal
       - if: runner.os == 'Windows'
         name: Test the single module first and the same combined ZIP on each architecture
+        shell: pwsh
         run: |
           $zip = Get-ChildItem combined -Filter '*.zip' -File -ErrorAction Stop
           $digest = (Get-FileHash -LiteralPath $zip.FullName).Hash
           if ((Get-Content combined/SHA256SUMS -Raw).Trim() -ne "$digest  $($zip.Name)") { throw 'Incorrect archive checksum' }
           Write-Output "$env:ARCH $digest"
-          Expand-Archive -LiteralPath "single/Rasp-Windows-$env:ARCH.zip" -DestinationPath single
+          Expand-Archive -LiteralPath "single/throat-riot-Windows-$env:ARCH.zip" -DestinationPath single
           Expand-Archive -LiteralPath $zip.FullName -DestinationPath combined
           $validator = (Get-ChildItem host -Filter validator.exe -File -Recurse | Select-Object -First 1).FullName
-          $probe = (Resolve-Path host/Release/rasp-host.exe).Path
+          $probe = (Resolve-Path host/Release/throat-riot-host.exe).Path
           foreach ($folder in 'single','combined') {
-            $bundle = (Resolve-Path "$folder/Rasp.vst3").Path
-            $module = "$bundle/Contents/$env:ARCH-win/Rasp.vst3"
+            $bundle = (Resolve-Path "$folder/throat-riot.vst3").Path
+            $module = "$bundle/Contents/$env:ARCH-win/throat-riot.vst3"
             python scripts/check_resources.py $bundle
             if ($LASTEXITCODE) {exit $LASTEXITCODE}
             python scripts/check_pe.py $env:ARCH $module $probe $validator
@@ -197,18 +202,18 @@ jobs:
             if ($LASTEXITCODE) {exit $LASTEXITCODE}
           }
       - if: runner.os == 'Windows' && matrix.pedal
-        run: python tests/check_vst.py combined/Rasp.vst3
+        run: python tests/check_vst.py combined/throat-riot.vst3
       - if: runner.os == 'macOS'
         name: Verify the identical universal archive in both native hosts
         run: |
-          shasum -a 256 universal/Rasp-macOS-arm64.zip
-          ditto -x -k universal/Rasp-macOS-arm64.zip universal
-          bundle="$PWD/universal/Rasp.vst3"
+          shasum -a 256 universal/throat-riot-macOS-arm64.zip
+          ditto -x -k universal/throat-riot-macOS-arm64.zip universal
+          bundle="$PWD/universal/throat-riot.vst3"
           python scripts/check_resources.py "$bundle"
-          lipo "$bundle/Contents/MacOS/Rasp" -verify_arch arm64 x86_64
-          otool -L "$bundle/Contents/MacOS/Rasp"
+          lipo "$bundle/Contents/MacOS/throat-riot" -verify_arch arm64 x86_64
+          otool -L "$bundle/Contents/MacOS/throat-riot"
           codesign --verify --strict --verbose=2 "$bundle"
           validator=$(find host -type f -name validator | head -1)
           "$validator" "$bundle"
-          python tests/check_vst.py "$bundle" --host host/rasp-host --arch MacOS
+          python tests/check_vst.py "$bundle" --host host/throat-riot-host --arch MacOS
           python tests/check_vst.py "$bundle"

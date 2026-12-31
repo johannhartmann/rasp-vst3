@@ -16,7 +16,7 @@
                             offset=end;
                     }
                 };
-                Cursor cursors[rasp::HostCount]{};
+                Cursor cursors[throat_riot::HostCount]{};
                 for (auto& cursor:cursors) cursor.offset=data->nframes;
                 for (int32_t i=0; i<count; ++i) {
                     auto** queue=v3_cpp_obj(changes)->get_param_data(changes,i);
@@ -30,7 +30,7 @@
                 }
                 for (int32_t frame=0; frame<data->nframes;) {
                     int32_t end=data->nframes;
-                    for (unsigned i=0; i<rasp::HostCount; ++i) {
+                    for (unsigned i=0; i<throat_riot::HostCount; ++i) {
                         auto& cursor=cursors[i];
                         while (cursor.offset<=frame) {
                             if (cursor.offset==frame && cursor.target>=0 && cursor.target<=1)

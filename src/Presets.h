@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-namespace rasp {
+namespace throat_riot {
 struct Preset { std::string name; Values values; };
 inline std::vector<Preset> factory() {
     return {{"40-A-DAY SMOKER",{35}}, {"Fine Grain",{24,0,0,0,0,32}},
@@ -17,14 +17,15 @@ inline std::vector<Preset> factory() {
 }
 inline void writePreset(std::ostream& out,const Values& v) {
     out.imbue(std::locale::classic());
-    out << "Rasp 1\n" << std::setprecision(9);
+    out << "Throat Riot 1\n" << std::setprecision(9);
     for (unsigned i=0;i<Count;++i)
         out << parameters[i].key << ' ' << limit(i,v[i])/parameters[i].maximum << '\n';
 }
 inline bool readPreset(std::istream& in,Values& v) {
     std::string line,key;
     if (!std::getline(in,line)) return false;
-    if (line!="Rasp 1" && line!="Rasp 1\r") return false;
+    if (!line.empty() && line.back()=='\r') line.pop_back();
+    if (line!="Throat Riot 1" && line!="Rasp 1") return false;
     Values next{};
     unsigned mask=0;
     while (std::getline(in,line)) {
@@ -43,12 +44,13 @@ inline bool readPreset(std::istream& in,Values& v) {
     v=next;
     return true;
 }
-inline std::filesystem::path presetDirectory() {
+inline std::filesystem::path presetDirectory(bool previous=false) {
 #ifdef _WIN32
-    if (const auto* home=_wgetenv(L"APPDATA")) return std::filesystem::path(home)/L"Rasp"/L"Presets";
+    if (const auto* home=_wgetenv(L"APPDATA"))
+        return std::filesystem::path(home)/(previous ? L"Rasp" : L"throat-riot")/L"Presets";
 #else
     if (const auto* home=std::getenv("HOME"))
-        return std::filesystem::path(home)/"Library/Application Support/Rasp/Presets";
+        return std::filesystem::path(home)/"Library/Application Support"/(previous ? "Rasp" : "throat-riot")/"Presets";
 #endif
     return {};
 }

@@ -37,7 +37,7 @@ def verify(file, arch, version=None):
             raise ValueError(f'Missing VST3 exports: {sorted(missing)}')
         libraries = {entry.dll.decode('ascii').lower() for entry in pe.DIRECTORY_ENTRY_IMPORT}
     print('VST3 dependencies:',', '.join(sorted(libraries)))
-    # Rasp uses the static MSVC runtime. Review new dependencies explicitly
+    # Throat Riot uses the static MSVC runtime. Review new dependencies explicitly
     # before shipping builds for systems without developer tools.
     unexpected=libraries-{'dwmapi.dll','gdi32.dll','shlwapi.dll','opengl32.dll',
                           'kernel32.dll','user32.dll','shell32.dll'}

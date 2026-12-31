@@ -1,4 +1,4 @@
-# Working on Rasp
+# Working on Throat Riot
 
 Read [concept.md](concept.md) first for the sound target, measurements and outstanding work. See the [README](README.md) for native build commands.
 

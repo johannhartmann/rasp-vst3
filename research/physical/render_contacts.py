@@ -1,6 +1,6 @@
 """Render rattle and pitched creaking from a new vocal or the six reference takes.
 
-In a trusted rasp-vst3 checkout, also render the previous and repository
+In a trusted throat-riot checkout, also render the previous and repository
 comparisons. For just the new effects and dry vocal, use --new-only.
 """
 
@@ -144,7 +144,7 @@ def player(root, items, target):
         )
         for i in items
     ]
-    build(root / "Rasp-Rattle-Creaking.html", tracks, bits=16, lufs=target)
+    build(root / "throat-riot-Rattle-Creaking.html", tracks, bits=16, lufs=target)
 
 
 def reel(root, target):
@@ -180,7 +180,7 @@ def reel(root, target):
                     at=at, source=src, version=key, start=start, end=end, samples=len(y)
                 )
             )
-    dest = root / "Rasp-Rattle-Creaking-AB.wav"
+    dest = root / "throat-riot-Rattle-Creaking-AB.wav"
     sf.write(dest, reel, RATE, subtype="PCM_24")
     z, s = sf.read(dest)
     assert s == RATE and np.max(abs(z - reel)) < 2**-22

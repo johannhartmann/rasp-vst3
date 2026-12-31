@@ -35,8 +35,8 @@ struct PortAudio {
         if (result<0) throw std::runtime_error(Pa_GetErrorText(result));
     }
     void initialize() {
-        const auto* path=_wgetenv(L"RASP_PA_DLL");
-        check(path && fs::path(path).is_absolute(),"RASP_PA_DLL must be an absolute path");
+        const auto* path=_wgetenv(L"THROAT_RIOT_PA_DLL");
+        check(path && fs::path(path).is_absolute(),"THROAT_RIOT_PA_DLL must be an absolute path");
         library=LoadLibraryExW(path,nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
         check(library,"load PortAudio");
         #define PA_LOAD(fn) fn=symbol<decltype(fn)>(#fn)
@@ -198,16 +198,16 @@ struct Run {
 static void asioProbe(IAudioProcessor* audio,const std::vector<float>& input,
                       const std::string& report,int seconds,int frames) {
     check(seconds>0 && seconds<=3600 && frames>=32 && !input.empty(),"probe limits");
-    const char* name=std::getenv("RASP_ASIO_DRIVER");
-    check(name,"set RASP_ASIO_DRIVER to an exact output device name");
+    const char* name=std::getenv("THROAT_RIOT_ASIO_DRIVER");
+    check(name,"set THROAT_RIOT_ASIO_DRIVER to an exact output device name");
     // Diagnostic for a single-group Windows machine. Only this short-lived
     // test host changes its mask, before the driver creates its threads.
     const auto process=GetCurrentProcess();
     DWORD_PTR mask{},systemMask{};
     check(GetProcessAffinityMask(process,&mask,&systemMask) && mask,"read ASIO host affinity");
     const auto original=mask;
-    if (const char* skip=std::getenv("RASP_TEST_EXCLUDE_CPU0")) {
-        check(std::string(skip)=="1","RASP_TEST_EXCLUDE_CPU0 must be 1 or unset");
+    if (const char* skip=std::getenv("THROAT_RIOT_TEST_EXCLUDE_CPU0")) {
+        check(std::string(skip)=="1","THROAT_RIOT_TEST_EXCLUDE_CPU0 must be 1 or unset");
         const auto restricted=mask & ~DWORD_PTR(1);
         check(restricted && restricted!=mask,"requires CPU 0 and another available processor");
         check(SetProcessAffinityMask(process,restricted) &&

@@ -13,26 +13,26 @@
 ### Cut a candidate
 
 1. Review the [acceptance checklist](#acceptance-before-tagging) and the successful main run. Update the version in CMake and the first section of [CHANGELOG.md](CHANGELOG.md) together. The release description comes from the text beneath that heading.
-2. On the approved commit run `python scripts/release_info.py --tag vX.Y.Z` using the actual version. Create an annotated tag with `git tag -a vX.Y.Z -m "Rasp X.Y.Z"` and push just that tag with `git push origin vX.Y.Z`.
+2. On the approved commit run `python scripts/release_info.py --tag vX.Y.Z` using the actual version. Create an annotated tag with `git tag -a vX.Y.Z -m "Throat Riot X.Y.Z"` and push just that tag with `git push origin vX.Y.Z`.
 3. The workflow checks main ancestry and version, then [reuses](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows) every build, package and native test. Review the run and approve the release environment. The [GitHub CLI](https://cli.github.com/manual/gh_release_create) creates a draft with the exact source revision and release notes.
-4. Download `Rasp-Windows-combined` and `Rasp-macOS-arm64` from **that tag run**. Unwrap the outer Actions archives. Compare the inner ZIP hashes with the draft job summary and native logs. Use the same source revision on both signing machines. Never replace a failed tag with another commit.
+4. Download `throat-riot-Windows-combined` and `throat-riot-macOS-arm64` from **that tag run**. Unwrap the outer Actions archives. Compare the inner ZIP hashes with the draft job summary and native logs. Use the same source revision on both signing machines. Never replace a failed tag with another commit.
 
 ### Sign and publish
 
 Extract the verified Windows ZIP to `build/candidate`. All three source paths can point to the combined bundle. Use the signing commands below with these paths.
 
 ```powershell
-$bundle = 'build/candidate/Rasp.vst3'
+$bundle = 'build/candidate/throat-riot.vst3'
 $sources = @($bundle,'--arm64',$bundle,'--arm64ec',$bundle)
 ```
 
-On macOS use `ditto -x -k Rasp-macOS-arm64.zip build/mac/bin` before the packaging step. Test both signed packages on clean machines. Assemble the two final files and the two manifests in separate `windows` and `mac` directories on the release machine. From their parent directory with Bash and an authenticated GitHub CLI, run the following with the actual tag.
+On macOS use `ditto -x -k throat-riot-macOS-arm64.zip build/mac/bin` before the packaging step. Test both signed packages on clean machines. Assemble the two final files and the two manifests in separate `windows` and `mac` directories on the release machine. From their parent directory with Bash and an authenticated GitHub CLI, run the following with the actual tag.
 
 ```sh
 set -euo pipefail
 tag=vX.Y.Z
-win="Rasp-${tag#v}-Windows.zip"
-mac="Rasp-${tag#v}-macOS-universal.pkg"
+win="throat-riot-${tag#v}-Windows.zip"
+mac="throat-riot-${tag#v}-macOS-universal.pkg"
 (cd windows && shasum -a 256 -c SHA256SUMS)
 (cd mac && shasum -a 256 -c SHA256SUMS)
 mkdir final
@@ -46,12 +46,12 @@ Review the draft and download the three assets again. Verify `shasum -a 256 -c S
 
 ## Windows
 
-Install `pefile` with `python -m pip install pefile==2024.8.26`. Extract each Windows artifact into its own directory. Each must contain a complete `Rasp.vst3`. For an unsigned x64 build run `python scripts/package.py build/win/bin/Rasp.vst3 --out build/local`. Choose a new output directory.
+Install `pefile` with `python -m pip install pefile==2024.8.26`. Extract each Windows artifact into its own directory. Each must contain a complete `throat-riot.vst3`. For an unsigned x64 build run `python scripts/package.py build/win/bin/throat-riot.vst3 --out build/local`. Choose a new output directory.
 
-CI packs the three individual modules together as `Rasp-Windows-combined`. Each native Windows host first loads its individual package and then this shared archive. Checksum, PE features and actually loaded path must be correct. The following commands check the unsigned package with the three local build directories.
+CI packs the three individual modules together as `throat-riot-Windows-combined`. Each native Windows host first loads its individual package and then this shared archive. Checksum, PE features and actually loaded path must be correct. The following commands check the unsigned package with the three local build directories.
 
 ```powershell
-$sources = @('build/win/bin/Rasp.vst3','--arm64','build/arm64/bin/Rasp.vst3','--arm64ec','build/arm64ec/bin/Rasp.vst3')
+$sources = @('build/win/bin/throat-riot.vst3','--arm64','build/arm64/bin/throat-riot.vst3','--arm64ec','build/arm64ec/bin/throat-riot.vst3')
 python scripts/package.py @sources --out build/combined
 $zip = (Get-ChildItem build/combined -Filter '*.zip' -File).FullName
 python tests/check_package.py @sources --archive $zip
@@ -80,17 +80,17 @@ Before signing, check every module version, architecture, hybrid flag and shared
 
 ```powershell
 python tests/test_signing.py
-pwsh -NoProfile -File tests/signing.ps1 -Bundle build/combined/Rasp.vst3
+pwsh -NoProfile -File tests/signing.ps1 -Bundle build/combined/throat-riot.vst3
 ```
 
 Python tests mock signing and failed timestamp verification. The PowerShell probe uses an ephemeral in-memory key on three copies inside `build/TEST-ONLY-…`. It checks signers, PE format and the expected trust failure. It leaves the certificate store unchanged and uses no timestamp or signing service. Release acceptance still requires the real signing identity.
 
 ## macOS
 
-Use the universal bundle from `Rasp-macOS-arm64` tested by both native hosts. Match its SHA-256 to both logs before signing. Set `APP_SIGN_ID` and `PKG_SIGN_ID` to the respective Developer ID identities and `NOTARY_PROFILE` to the configured notarytool keychain profile. Keep secrets in the keychain.
+Use the universal bundle from `throat-riot-macOS-arm64` tested by both native hosts. Match its SHA-256 to both logs before signing. Set `APP_SIGN_ID` and `PKG_SIGN_ID` to the respective Developer ID identities and `NOTARY_PROFILE` to the configured notarytool keychain profile. Keep secrets in the keychain.
 
 ```sh
-bash scripts/package-mac.sh build/mac/bin/Rasp.vst3 build/signed-mac
+bash scripts/package-mac.sh build/mac/bin/throat-riot.vst3 build/signed-mac
 ```
 
 Check the installer on Apple Silicon and Intel via Gatekeeper. Test the installed version in both native hosts.

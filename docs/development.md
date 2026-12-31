@@ -1,4 +1,4 @@
-# Developing Rasp
+# Developing Throat Riot
 
 Read the [sound targets and compatibility contract](../concept.md) before changing the engine. The [build recipes](../README.md#build-from-source) produce a plug-in without installing it. Run the commands below from the repository root.
 
@@ -32,9 +32,9 @@ Git now checks staged files. Ruff catches Python syntax and name errors. Other h
 | Area | Start here | Preserve |
 |---|---|---|
 | Parameters, state and presets | [Controls.h](../src/Controls.h), [StateReader.h](../src/StateReader.h), [Presets.h](../src/Presets.h) | IDs, normalized ranges, defaults and legacy session recall |
-| Plug-in and host integration | [RaspPlugin.cpp](../src/RaspPlugin.cpp), [Automation.inc](../src/Automation.inc), [CMake](../CMakeLists.txt) | Mono routing, bypass, sample offsets and reported latency |
-| Sound | [RaspDSP.h](../src/RaspDSP.h), [Motion.h](../src/dsp/Motion.h), [Correlation.h](../src/dsp/Correlation.h) | Allocate in prepare. Keep audio callbacks bounded and free of locks and I/O |
-| Editor | [RaspUI.cpp](../src/RaspUI.cpp), [faceplate](../plugin/rasp.jpeg) | Match hit areas to rendered controls across sizes and legacy mode |
+| Plug-in and host integration | [ThroatRiotPlugin.cpp](../src/ThroatRiotPlugin.cpp), [Automation.inc](../src/Automation.inc), [CMake](../CMakeLists.txt) | Mono routing, bypass, sample offsets and reported latency |
+| Sound | [ThroatRiotDSP.h](../src/ThroatRiotDSP.h), [Motion.h](../src/dsp/Motion.h), [Correlation.h](../src/dsp/Correlation.h) | Allocate in prepare. Keep audio callbacks bounded and free of locks and I/O |
+| Editor | [ThroatRiotUI.cpp](../src/ThroatRiotUI.cpp), [faceplate](../plugin/throat-riot.jpeg) | Match hit areas to rendered controls across sizes and legacy mode |
 | Distribution | [Resource inventory](../scripts/check_resources.py), [release guide](../RELEASE.md) | Only the intended binaries, artwork, notices and documentation |
 
 ## Choose a test
@@ -44,11 +44,11 @@ Activate the environment for commands using `python`. On Windows run `.\.venv-de
 1. **Every native change** — build the three targets in the [README](../README.md#build-from-source) and run CTest. Use `--no-tests=error`. The smoke test checks signal behavior at 44.1, 48 and 96 kHz. The modern test also checks allocation, state, presets and motion.
 2. **Host, state or UI** — follow the [native host recipe](../CONTRIBUTING.md#native-host-on-windows-x64). Run the SDK validator, signal tests and editor checks. For UI work, capture the actual editor after resize and verify preset changes, fine adjustment, reset and keyboard focus.
 3. **Sound or timing** — add a regression case and compare level-matched vocals. Follow the [listening protocol](../CONTRIBUTING.md#listening) and the [ASIO procedure](../CONTRIBUTING.md#asio-on-windows-x64). Keep all new recordings and reports in an ignored build directory.
-4. **Packaging** — run `python tests/check_package.py build/win/bin/Rasp.vst3` and `python tests/test_signing.py` on Windows. Test the final combined ZIP separately using the [release checklist](../RELEASE.md#windows).
+4. **Packaging** — run `python tests/check_package.py build/win/bin/throat-riot.vst3` and `python tests/test_signing.py` on Windows. Test the final combined ZIP separately using the [release checklist](../RELEASE.md#windows).
 
 ## GitHub Actions
 
-[Build and verify Rasp](../.github/workflows/build.yml) runs on pull requests, pushes to main and manual dispatch. The Linux job runs all hooks, actionlint, Bash syntax checks and the standalone C++ tests under ASan and UBSan. To check changes to Actions locally with Go installed, run `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.9`.
+[Build and verify Throat Riot](../.github/workflows/build.yml) runs on pull requests, pushes to main and manual dispatch. The Linux job runs all hooks, actionlint, Bash syntax checks and the standalone C++ tests under ASan and UBSan. To check changes to Actions locally with Go installed, run `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.9`.
 
 Windows and macOS call the [same workflow](../.github/workflows/platform.yml) independently. Windows verifies a single module and the combined archive on each target. Both Mac hosts load the same universal archive produced by the Arm runner. A green build alone does not establish that the module loads in a DAW.
 

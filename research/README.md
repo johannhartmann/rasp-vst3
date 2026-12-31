@@ -19,7 +19,7 @@ The eight [CVT recordings](references/cvt/README.md) cover Creaking, Distortion,
 
 ## The sustained Ah
 
-The [full-band comparison](listening/Rasp-Ah-Full-Edge.wav) contains three versions of the same 2.49325 s vowel, 48 kHz mono at about −16.52 LUFS.
+The [full-band comparison](listening/throat-riot-Ah-Full-Edge.wav) contains three versions of the same 2.49325 s vowel, 48 kHz mono at about −16.52 LUFS.
 
 | Start | Treatment | Listening question |
 |---|---|---|
@@ -29,10 +29,10 @@ The [full-band comparison](listening/Rasp-Ah-Full-Edge.wav) contains three versi
 
 ### Earlier results
 
-- [Diagnostic at 50%](listening/Rasp-Diagnostic-Ah-50.wav). Variant C at 5.43 s was preferred but still sounded electrical. Random pulse displacement caused cancellations near 3 kHz. In 97 of 459 windows, 2.5–3.5 kHz lost more than 6 dB relative to dry. Removing the displacement reduced that count to zero.
-- [Vocal texture](listening/Rasp-Ah-Vocal-Texture.wav). Take 4 at 8.14 s accentuates existing differences between adjacent pulses at the same phase. The artifact decreased, but the desired rasp was still missing.
-- [Edge and body](listening/Rasp-Ah-Edge-and-Body.wav). Take 3 at 5.43 s sounded fuller. Johann heard mainly warmth in the lows.
-- [Low grain](listening/Rasp-Ah-Low-Grain.wav). Johann heard the desired rough edge in the isolated lows of take 4 at 8.14 s. It was harder to hear in the corresponding full-band take 2 at 2.71 s.
+- [Diagnostic at 50%](listening/throat-riot-Diagnostic-Ah-50.wav). Variant C at 5.43 s was preferred but still sounded electrical. Random pulse displacement caused cancellations near 3 kHz. In 97 of 459 windows, 2.5–3.5 kHz lost more than 6 dB relative to dry. Removing the displacement reduced that count to zero.
+- [Vocal texture](listening/throat-riot-Ah-Vocal-Texture.wav). Take 4 at 8.14 s accentuates existing differences between adjacent pulses at the same phase. The artifact decreased, but the desired rasp was still missing.
+- [Edge and body](listening/throat-riot-Ah-Edge-and-Body.wav). Take 3 at 5.43 s sounded fuller. Johann heard mainly warmth in the lows.
+- [Low grain](listening/throat-riot-Ah-Low-Grain.wav). Johann heard the desired rough edge in the isolated lows of take 4 at 8.14 s. It was harder to hear in the corresponding full-band take 2 at 2.71 s.
 
 ## Reproduction
 
@@ -47,4 +47,4 @@ The renderer starts from [ahh.wav](../examples/input/ahh.wav) by hy96, [CC0](../
 
 [body.py](body.py) builds the warm full voice. [grain.py](grain.py) redistributes energy among low partials while retaining phase. Changes in their relative levels also control adjacent harmonics. Constraints on mean partial energy and short-term group energy limit overall loudness movement.
 
-On this single vowel around 167 Hz, added H4–H8 movement followed low grain in the 18–55 Hz band with cross-validated R² of 0.83. Their average power changed by −0.03 dB from take 1. This measures coupling. Naturalness requires listening to level-matched versions on sung phrases with consonants, pitch changes and different registers. The offline filters use future samples, vowel-specific assumptions and whole-take energy matching. The [live DSP](../src/RaspDSP.h) needs causal tracking and sliding energy estimates.
+On this single vowel around 167 Hz, added H4–H8 movement followed low grain in the 18–55 Hz band with cross-validated R² of 0.83. Their average power changed by −0.03 dB from take 1. This measures coupling. Naturalness requires listening to level-matched versions on sung phrases with consonants, pitch changes and different registers. The offline filters use future samples, vowel-specific assumptions and whole-take energy matching. The [live DSP](../src/ThroatRiotDSP.h) needs causal tracking and sliding energy estimates.

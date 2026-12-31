@@ -197,7 +197,7 @@ def player(out, items, target):
         )
         for s in items
     ]
-    build(out / "Rasp-Listening-Lab.html", tracks, bits=16, lufs=target)
+    build(out / "throat-riot-Listening-Lab.html", tracks, bits=16, lufs=target)
 
 
 def main():

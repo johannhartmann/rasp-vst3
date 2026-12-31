@@ -5,7 +5,7 @@ from pathlib import Path
 import stat
 
 ROOT = Path(__file__).resolve().parents[1]
-OWN_FILES = {'LICENSE.txt': 'LICENSE', 'rasp.jpeg': 'plugin/rasp.jpeg',
+OWN_FILES = {'LICENSE.txt': 'LICENSE', 'throat-riot.jpeg': 'plugin/throat-riot.jpeg',
              'NOTICES.txt': 'plugin/NOTICES.txt', 'DPF-LICENSE.txt': 'plugin/DPF-LICENSE.txt'}
 EXPECTED = set(OWN_FILES) | {'FONT.txt','NanoVG.txt','Pugl/COPYING',
                             'Pugl/LICENSES/0BSD.txt','Pugl/LICENSES/ISC.txt','Pugl/LICENSES/MIT.txt'}

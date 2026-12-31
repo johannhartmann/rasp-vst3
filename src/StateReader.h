@@ -5,11 +5,11 @@
 
 #ifdef START_NAMESPACE_DISTRHO
 START_NAMESPACE_DISTRHO
-const rasp::Meters* readMeters(void*);
+const throat_riot::Meters* readMeters(void*);
 END_NAMESPACE_DISTRHO
 #endif
 
-namespace rasp {
+namespace throat_riot {
 // Validate the entire DPF record before changing any parameter. An unversioned
 // state must have precisely the layout written by Rasp 0.2.
 struct StateReader {

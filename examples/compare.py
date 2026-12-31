@@ -1,4 +1,4 @@
-"""Render a level-matched A/B with two Rasp VST3 builds and any dry mono take."""
+"""Render a level-matched A/B with two Throat Riot VST3 builds and any dry mono take."""
 import argparse
 import json
 from pathlib import Path

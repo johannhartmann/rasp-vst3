@@ -12,7 +12,7 @@
 // Single-channel causal processor. Call prepare() off the audio thread.
 // The delayed original stays intact. Only a formant-filtered excitation
 // difference is added, so zero amount returns the latency-aligned input.
-class RaspDSP {
+class ThroatRiotDSP {
     template <std::size_t N> struct Ring {
         static_assert((N & (N - 1)) == 0, "power-of-two ring size required");
         std::array<float, N> data{};
@@ -123,7 +123,7 @@ class RaspDSP {
         if (modern) {
             const int last=(compareLength-1)*pitchStride+maxLag+1;
             for (int i=0;i<=last;++i) pitchSnapshot[i]=pitchAudio.at(i);
-            rasp::pitchSums(pitchSnapshot.data(),compareLength,pitchStride,minLag-1,maxLag+1,
+            throat_riot::pitchSums(pitchSnapshot.data(),compareLength,pitchStride,minLag-1,maxLag+1,
                             pitchCross.data(),pitchEnergy.data());
         }
         float strongest = 0;
@@ -277,8 +277,8 @@ class RaspDSP {
         return amplitude * warped - source + 1.15f * drive * secondary;
     }
 
-    rasp::Motion motion;
-    float transform(float sample, const rasp::Values* controls) noexcept {
+    throat_riot::Motion motion;
+    float transform(float sample, const throat_riot::Values* controls) noexcept {
         speech.push(sample);
         const float pre = sample - 0.78f * previousInput;
         previousInput = sample;
@@ -407,12 +407,12 @@ public:
     int latencySamples() const noexcept { return delay; }
 
     float drySample() const noexcept { return fullInput.at(delay); }
-    const rasp::Motion& meters() const noexcept { return motion; }
+    const throat_riot::Motion& meters() const noexcept { return motion; }
 
-    float process(float input, const rasp::Values& controls) noexcept {
+    float process(float input, const throat_riot::Values& controls) noexcept {
         return process(std::isfinite(input) ? std::clamp(input,-64.f,64.f) : 0.f, 1, &controls);
     }
-    float process(float input, float amount, const rasp::Values* controls = nullptr) noexcept {
+    float process(float input, float amount, const throat_riot::Values* controls = nullptr) noexcept {
         amount = clamp01(amount);
         if (input != 0.f) zeroCount = 0;
         else if (zeroCount >= sleepAfter) {

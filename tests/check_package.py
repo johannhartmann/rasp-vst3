@@ -16,13 +16,13 @@ from check_pe import verify
 
 
 def verify_zip(archive, sources):
-    files = {'Rasp.vst3/Contents/Resources/'+name for name in EXPECTED}
+    files = {'throat-riot.vst3/Contents/Resources/'+name for name in EXPECTED}
     files.update({'README.md','WINDOWS.md','CHANGELOG.md','LICENSE','scripts/install.ps1'})
     binaries = {}
     for arch,bundle in sources.items():
-        module = f'Contents/{arch}-win/Rasp.vst3'
+        module = f'Contents/{arch}-win/throat-riot.vst3'
         verify(bundle/module,arch)
-        binaries['Rasp.vst3/'+module] = bundle/module
+        binaries['throat-riot.vst3/'+module] = bundle/module
     files.update(binaries)
     expected_hash = sha256(archive.read_bytes()).hexdigest()
     sums = archive.with_name('SHA256SUMS').read_text(encoding='utf-8').split()
@@ -34,8 +34,8 @@ def verify_zip(archive, sources):
         for name in files:
             if name in binaries:
                 source=binaries[name]
-            elif name.startswith('Rasp.vst3/'):
-                source=sources['x86_64']/name.removeprefix('Rasp.vst3/')
+            elif name.startswith('throat-riot.vst3/'):
+                source=sources['x86_64']/name.removeprefix('throat-riot.vst3/')
             elif name in ('README.md','WINDOWS.md','CHANGELOG.md'):
                 # The test report and changelog may advance after packaging.
                 doc = z.read(name).decode('utf-8')
@@ -71,7 +71,7 @@ def main():
         verify_zip(args.archive,sources)
     with TemporaryDirectory() as folder:
         base = Path(folder)
-        bundle = base/'Rasp.vst3'
+        bundle = base/'throat-riot.vst3'
         shutil.copytree(args.bundle,bundle)
         resources = bundle/'Contents'/'Resources'
         inventory(resources)
@@ -79,9 +79,9 @@ def main():
         if args.arm64:
             # x64 and EC both identify as 0x8664. Verify that even an x64
             # module placed at the correct EC path is rejected.
-            wrong=base/'incorrect'/'Rasp.vst3'
+            wrong=base/'incorrect'/'throat-riot.vst3'
             shutil.copytree(args.arm64ec,wrong)
-            shutil.copyfile(bundle/'Contents/x86_64-win/Rasp.vst3',wrong/'Contents/arm64ec-win/Rasp.vst3')
+            shutil.copyfile(bundle/'Contents/x86_64-win/throat-riot.vst3',wrong/'Contents/arm64ec-win/throat-riot.vst3')
             swapped=cmd+['--arm64',str(args.arm64),'--arm64ec',str(wrong),'--out',str(base/'swapped')]
             result=subprocess.run(swapped,capture_output=True)
             if not result.returncode or b'architecture mismatch' not in result.stderr or list((base/'swapped').glob('*.zip')):
@@ -89,7 +89,7 @@ def main():
             print('Rejected misplaced x64 DLL in EC path')
             cmd+=['--arm64',str(args.arm64),'--arm64ec',str(args.arm64ec)]
         try:
-            verify(bundle/'Contents/x86_64-win/Rasp.vst3','x86_64','99.99.99')
+            verify(bundle/'Contents/x86_64-win/throat-riot.vst3','x86_64','99.99.99')
         except ValueError as exc:
             if 'Expected version' not in str(exc):
                 raise

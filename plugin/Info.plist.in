@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-    <key>CFBundleExecutable</key><string>Rasp</string>
-    <key>CFBundleIdentifier</key><string>local.audio.rasp.vst3</string>
-    <key>CFBundleName</key><string>Rasp</string>
+    <key>CFBundleExecutable</key><string>throat-riot</string>
+    <key>CFBundleIdentifier</key><string>local.audio.throat-riot.vst3</string>
+    <key>CFBundleName</key><string>Throat Riot</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundlePackageType</key><string>BNDL</string>
     <key>CFBundleShortVersionString</key><string>@PROJECT_VERSION@</string>

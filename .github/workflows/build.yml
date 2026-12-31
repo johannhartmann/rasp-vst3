@@ -1,4 +1,4 @@
-name: Build and verify Rasp
+name: Build and verify Throat Riot
 on:
   push:
     branches: [main]
@@ -29,6 +29,7 @@ jobs:
       - run: python -m pre_commit run --all-files --show-diff-on-failure
       - run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.9
       - run: bash -n scripts/package-mac.sh
+      - run: shellcheck scripts/package-mac.sh
       - name: Run DSP tests with AddressSanitizer and UndefinedBehaviorSanitizer
         run: |
           for test in modern smoke; do

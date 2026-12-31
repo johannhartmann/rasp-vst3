@@ -45,7 +45,7 @@ JUCE = (b'VC2!\xb6\0\0\0<?xml version="1.0" encoding="UTF-8"?> <VST3PluginState>
         b'</IComponent></VST3PluginState>\0')
 HOST = None
 ARCH = None
-VERSION = re.search(r'project\(Rasp VERSION ([\d.]+)',
+VERSION = re.search(r'project\(throat-riot VERSION ([\d.]+)',
                     (Path(__file__).resolve().parents[1]/'CMakeLists.txt').read_text(encoding='utf-8'))[1]
 
 
@@ -61,7 +61,7 @@ def native(bundle, samples, rate, block, events, state=None, reject=False, *, mi
         if state is not None:
             (d/'state').write_bytes(state)
         env = os.environ.copy()
-        for key,enabled in (('RASP_MIXED_BLOCKS',mixed),('RASP_OFFLINE',offline)):
+        for key,enabled in (('THROAT_RIOT_MIXED_BLOCKS',mixed),('THROAT_RIOT_OFFLINE',offline)):
             env.pop(key,None)
             if enabled:
                 env[key]='1'

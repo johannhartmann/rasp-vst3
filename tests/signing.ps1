@@ -10,7 +10,7 @@ $rsa = [RSACng]::new(2048)
 $cert = $null
 try {
     if (!$rsa.Key.IsEphemeral) { throw 'Expected an ephemeral key' }
-    $request = [CertificateRequest]::new('CN=Rasp isolated test only', $rsa, [HashAlgorithmName]::SHA256, [RSASignaturePadding]::Pkcs1)
+    $request = [CertificateRequest]::new('CN=Throat Riot isolated test only', $rsa, [HashAlgorithmName]::SHA256, [RSASignaturePadding]::Pkcs1)
     $oids = [OidCollection]::new()
     [void]$oids.Add([Oid]::new('1.3.6.1.5.5.7.3.3'))
     $request.CertificateExtensions.Add([X509EnhancedKeyUsageExtension]::new($oids,$true))
@@ -18,7 +18,7 @@ try {
     $now = [DateTimeOffset]::UtcNow
     $cert = $request.CreateSelfSigned($now.AddMinutes(-1),$now.AddHours(1))
     foreach ($arch in 'x86_64','arm64','arm64ec') {
-        $source = Join-Path $Bundle "Contents\$arch-win\Rasp.vst3"
+        $source = Join-Path $Bundle "Contents\$arch-win\throat-riot.vst3"
         $folder = New-Item -ItemType Directory -Path (Join-Path $work.FullName $arch)
         $file = (Copy-Item -LiteralPath $source -Destination $folder.FullName -PassThru).FullName
         $before = (Get-FileHash -LiteralPath $file).Hash

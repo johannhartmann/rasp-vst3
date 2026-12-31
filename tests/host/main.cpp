@@ -68,7 +68,7 @@ static bool automationRide(ParameterChanges& changes, ParameterChanges& returned
     return true;
 }
 #include "Paced.h"
-#ifdef RASP_ASIO_PROBE
+#ifdef THROAT_RIOT_ASIO_PROBE
 #include "AsioProbe.h"
 #endif
 #endif
@@ -86,9 +86,10 @@ static void render(char** args, int seconds=0, ModulePtr module={}, bool retain=
     const auto& factory = module->getFactory();
     auto classes = factory.classInfos();
     auto info = std::find_if(classes.begin(), classes.end(), [](const auto& c) {
-        return c.name() == "Rasp" && c.category() == kVstAudioEffectClass;
+        // Historical comparison builds use the previous display name.
+        return (c.name() == "Throat Riot" || c.name() == "Rasp") && c.category() == kVstAudioEffectClass;
     });
-    check(info != classes.end(), "Rasp missing");
+    check(info != classes.end(), "Throat Riot missing");
     // When retained, this reference outlives the SDK provider's controller.
     // Keep SDK component-first release available in the lifetime test.
     IPtr<IComponent> retained;
@@ -130,8 +131,8 @@ static void render(char** args, int seconds=0, ModulePtr module={}, bool retain=
               bus.channelCount == 1, "mono layout");
         check(component->activateBus(kAudio, direction, 0, true) == kResultOk, "bus");
     }
-    const bool offline=!seconds && std::getenv("RASP_OFFLINE")!=nullptr;
-    const bool mixed=!seconds && std::getenv("RASP_MIXED_BLOCKS")!=nullptr;
+    const bool offline=!seconds && std::getenv("THROAT_RIOT_OFFLINE")!=nullptr;
+    const bool mixed=!seconds && std::getenv("THROAT_RIOT_MIXED_BLOCKS")!=nullptr;
     ProcessSetup setup{offline ? kOffline : kRealtime, kSample32, block, double(rate)};
     check(audio->setupProcessing(setup) == kResultOk, "setup");
     if (!seconds && std::string(args[7]) != "-") {
@@ -146,7 +147,7 @@ static void render(char** args, int seconds=0, ModulePtr module={}, bool retain=
         }
     }
 #ifdef _WIN32
-    if (std::getenv("RASP_EDITOR_TEST")) {
+    if (std::getenv("THROAT_RIOT_EDITOR_TEST")) {
         for (int width : {1088,800,1440}) {
             auto view=owned(ctrl->createView(ViewType::kEditor));
             check(view && view->canResize()==kResultTrue, "no resizable editor");
@@ -154,7 +155,7 @@ static void render(char** args, int seconds=0, ModulePtr module={}, bool retain=
             check(view->getSize(&initial)==kResultOk && initial.getWidth()>=800 &&
                   initial.getHeight()>=450, "editor initial size");
             ViewRect size{0,0,width,width*9/16};
-            auto parent=CreateWindowExW(0,L"STATIC",L"Rasp host",WS_POPUP,0,0,1200,900,
+            auto parent=CreateWindowExW(0,L"STATIC",L"Throat Riot host",WS_POPUP,0,0,1200,900,
                                          nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
             check(parent && view->attached(parent,kPlatformTypeHWND)==kResultOk,"attach editor");
             ViewRect tooSmall{0,0,544,306};
@@ -194,7 +195,7 @@ static void render(char** args, int seconds=0, ModulePtr module={}, bool retain=
         check(rate==48000 && ctrl->getParameterCount()==8,"timed setup");
         x.resize(count);
         try {
-#ifdef RASP_ASIO_PROBE
+#ifdef THROAT_RIOT_ASIO_PROBE
             if (std::string(args[6])=="--asio")
                 asioProbe(&*audio,x,args[3],seconds,block);
             else if (std::string(args[6])=="--replay")
@@ -263,8 +264,8 @@ static void render(char** args, int seconds=0, ModulePtr module={}, bool retain=
           y.size() * sizeof(float)).good(), "output file");
 }
 int main(int argc, char** argv) try {
-    check(argc == 8, "rasp-host bundle input.f32 output.f32 rate block events.txt state-or-dash");
-#if defined(_WIN32) && defined(RASP_ASIO_PROBE)
+    check(argc == 8, "throat-riot-host bundle input.f32 output.f32 rate block events.txt state-or-dash");
+#if defined(_WIN32) && defined(THROAT_RIOT_ASIO_PROBE)
     if (std::string(argv[6])=="--asio-control") {
         const int frames=std::stoi(argv[5]);
         check(std::string(argv[1])=="-" && std::stoi(argv[4])==48000 && frames>=32 && frames<=8192,
@@ -282,7 +283,7 @@ int main(int argc, char** argv) try {
     HostApplication host;
     PluginContextFactory::instance().setPluginContext(&host);
 #ifdef _WIN32
-    if (const char* order = std::getenv("RASP_LIFETIME_TEST")) {
+    if (const char* order = std::getenv("THROAT_RIOT_LIFETIME_TEST")) {
         const bool retain=std::string(order)=="controller-first";
         check(retain || std::string(order)=="sdk","unknown release order");
         auto report = [](int n) {
@@ -304,7 +305,7 @@ int main(int argc, char** argv) try {
         return 0;
     }
     if (std::string(argv[6])=="--asio" || std::string(argv[6])=="--replay" || std::string(argv[6])=="--paced") {
-#ifndef RASP_ASIO_PROBE
+#ifndef THROAT_RIOT_ASIO_PROBE
         check(std::string(argv[6])=="--paced","configure with PORTAUDIO_INCLUDE_DIR");
 #endif
         int seconds=std::stoi(argv[7]);

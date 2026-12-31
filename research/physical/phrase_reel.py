@@ -45,7 +45,7 @@ def make(root):
                     samples=len(y),
                 )
             )
-    p = root / "Rasp-Phrase-AB.wav"
+    p = root / "throat-riot-Phrase-AB.wav"
     sf.write(p, out, RATE, subtype="PCM_24")
     y, s = sf.read(p)
     assert s == RATE and np.max(np.abs(y - out)) < 2**-22

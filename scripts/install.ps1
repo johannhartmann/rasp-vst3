@@ -1,19 +1,22 @@
 [CmdletBinding()]
 param(
-    [string]$Bundle = "$PSScriptRoot\..\build\win\bin\Rasp.vst3",
+    [string]$Bundle = "$PSScriptRoot\..\build\win\bin\throat-riot.vst3",
     [switch]$Update,
     [switch]$AllUsers
 )
 $ErrorActionPreference = 'Stop'
 $source = (Resolve-Path -LiteralPath $Bundle).Path
-if ((Split-Path -Leaf $source) -ne 'Rasp.vst3') { throw 'Expected Rasp.vst3 bundle' }
+$name = Split-Path -Leaf $source
+# Both names have the same VST3 class ID. Allow an old backup for rollback.
+$names = @('throat-riot.vst3','Rasp.vst3')
+if ($name -notin $names) { throw 'Expected throat-riot.vst3 bundle' }
 $platform = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
 $arch = switch ($platform) {
     'X64' { 'x86_64-win' }
     'Arm64' { 'arm64-win' }
     default { throw "Unsupported architecture $platform" }
 }
-$module = "Contents\$arch\Rasp.vst3"
+$module = "Contents\$arch\$name"
 if (!(Test-Path -LiteralPath "$source\$module" -PathType Leaf)) { throw "Missing $module" }
 $resources = Join-Path $source 'Contents\Resources'
 if (!(Test-Path -LiteralPath "$resources\DPF-LICENSE.txt" -PathType Leaf)) { throw 'Missing DPF license' }
@@ -26,23 +29,30 @@ $userRoot = Join-Path $env:LOCALAPPDATA 'Programs\Common\VST3'
 $systemRoot = Join-Path $env:CommonProgramFiles 'VST3'
 $root = if ($AllUsers) { $systemRoot } else { $userRoot }
 $other = if ($AllUsers) { $userRoot } else { $systemRoot }
-if (Test-Path -LiteralPath "$other\Rasp.vst3") { throw "Duplicate plug-in at $other" }
-$target = Join-Path $root 'Rasp.vst3'
-if ($source -eq $target) { throw 'Source is the installed bundle' }
-$exists = Test-Path -LiteralPath $target
-if ($exists) {
-    if (!$Update) { throw 'Rasp exists. Close hosts and use -Update to back up and replace it.' }
-    if ((Get-Item -LiteralPath $target).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+$installed = $null
+foreach ($candidate in $names) {
+    if (Test-Path -LiteralPath "$other\$candidate") { throw "Duplicate plug-in at $other" }
+    if (Test-Path -LiteralPath "$root\$candidate") {
+        if ($installed) { throw "Duplicate plug-in at $root" }
+        $installed = Join-Path $root $candidate
+    }
+}
+if ($installed) {
+    if ($source -eq $installed) { throw 'Source is the installed bundle' }
+    if (!$Update) { throw 'Throat Riot exists. Close hosts and use -Update to back up and replace it.' }
+    if ((Get-Item -LiteralPath $installed).Attributes -band [IO.FileAttributes]::ReparsePoint) {
         throw 'Will not update a junction'
     }
-    if (!(Test-Path -LiteralPath $target -PathType Container)) { throw 'Expected an installed bundle directory' }
+    if (!(Test-Path -LiteralPath "$installed\Contents\Resources\DPF-LICENSE.txt" -PathType Leaf)) {
+        throw 'Unrecognized installed bundle'
+    }
 }
 # Stage on the target volume. Directory renames fail instead of silently
 # copying across volumes, and never merge into an existing installation.
 New-Item -ItemType Directory -Force -Path $root | Out-Null
 $root = (Resolve-Path -LiteralPath $root).Path
-$target = Join-Path $root 'Rasp.vst3'
-$stage = Join-Path (Split-Path -Parent $root) ('Rasp-stage-' + [guid]::NewGuid().ToString('N'))
+$target = Join-Path $root $name
+$stage = Join-Path (Split-Path -Parent $root) ('throat-riot-stage-' + [guid]::NewGuid().ToString('N'))
 if ($stage.StartsWith($source+'\',[StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid source directory' }
 $files = Get-ChildItem -LiteralPath $source -Force -Recurse
 foreach ($file in $files) {
@@ -56,18 +66,18 @@ foreach ($file in $files) {
         throw "Copy failed at $staged"
     }
 }
-if ($exists) {
-    $backup = Join-Path $env:LOCALAPPDATA ('Rasp\Backups\' + (Get-Date -Format yyyyMMdd-HHmmss-fffffff))
+if ($installed) {
+    $backup = Join-Path $env:LOCALAPPDATA ('throat-riot\Backups\' + (Get-Date -Format yyyyMMdd-HHmmss-fffffff))
     New-Item -ItemType Directory -Path $backup | Out-Null
-    $previous = Join-Path (Resolve-Path -LiteralPath $backup).Path 'Rasp.vst3'
-    [IO.Directory]::Move($target,$previous)
+    $previous = Join-Path (Resolve-Path -LiteralPath $backup).Path (Split-Path -Leaf $installed)
+    [IO.Directory]::Move($installed,$previous)
     Write-Output "Backup $previous"
 }
 try {
     [IO.Directory]::Move($stage,$target)
 } catch {
-    if ($exists -and !(Test-Path -LiteralPath $target)) {
-        [IO.Directory]::Move($previous,$target)
+    if ($installed -and !(Test-Path -LiteralPath $installed)) {
+        [IO.Directory]::Move($previous,$installed)
     }
     throw
 }

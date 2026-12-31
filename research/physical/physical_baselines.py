@@ -1,6 +1,6 @@
 """Reproduce the 4d936c8 Rasp core and offline renders before loudness matching.
 
-Requires NumPy, SciPy, a C++17 compiler and a local checkout of rasp-vst3.
+Requires NumPy, SciPy, a C++17 compiler and a local checkout of throat-riot.
 Pass a trusted checkout. Its Python sources and C++ header are executed.
 """
 
@@ -16,9 +16,9 @@ import tempfile
 import numpy as np
 
 _WRAPPER = r"""
-#include "RaspDSP.h"
+#include "ThroatRiotDSP.h"
 extern "C" void process_take(const double* x, double* y, int n, float amount) {
-    RaspDSP dsp;
+    ThroatRiotDSP dsp;
     dsp.prepare(48000);
     const int delay = dsp.latencySamples();
     for (int i = 0; i < n + delay; ++i) {
@@ -33,9 +33,9 @@ extern "C" void process_take(const double* x, double* y, int n, float amount) {
 @lru_cache(maxsize=4)
 def _compile(header):
     """Keep the loaded code in memory and discard all temporary build files."""
-    with tempfile.TemporaryDirectory(prefix="rasp-baseline-") as directory:
+    with tempfile.TemporaryDirectory(prefix="throat-riot-baseline-") as directory:
         temp = Path(directory)
-        (temp / "RaspDSP.h").write_bytes(header)
+        (temp / "ThroatRiotDSP.h").write_bytes(header)
         (temp / "process.cpp").write_text(_WRAPPER, encoding="utf-8")
         subprocess.run(
             [
@@ -61,7 +61,7 @@ def _compile(header):
 def _without(header, term):
     """Zero exactly one term in a temporary variant of the pinned core."""
     if header.count(term) != 1:
-        raise ValueError(f"Expected one occurrence of {term!r} in RaspDSP.h")
+        raise ValueError(f"Expected one occurrence of {term!r} in ThroatRiotDSP.h")
     return header.replace(term, b"0.f")
 
 
@@ -98,7 +98,10 @@ def baselines(x, root):
     if x.ndim != 1 or len(x) < 24000 or not np.isfinite(x).all():
         raise ValueError("Expected finite 48 kHz mono samples, at least 0.5 seconds")
     root = Path(root).resolve()
-    header = (root / "src" / "RaspDSP.h").read_bytes()
+    source = root / "src" / "ThroatRiotDSP.h"
+    if not source.exists():
+        source = root / "src" / "RaspDSP.h"
+    header = source.read_bytes().replace(b"RaspDSP", b"ThroatRiotDSP")
     no_shift = _without(header, b"maxShift * timing")
     no_pulse = _without(header, b"1.15f * drive * secondary")
     single = _without(no_pulse, b"0.22f * alternating * halfRate")

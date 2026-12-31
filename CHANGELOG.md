@@ -2,6 +2,7 @@
 
 ## 0.9.7 · Local development build
 
+- Rename the plug-in and bundles to Throat Riot. Retain the VST3 class ID, automation keys, Rasp control and access to older presets.
 - Update the Throat Riot faceplate, knob positions, input meter and resize handle.
 - Show the stronger Rattle Character as Striking. Saved values, automation IDs and audio processing are unchanged.
 

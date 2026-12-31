@@ -153,7 +153,7 @@ class _Analysis:
 def render_low_grain(dry, body, sr, depths=_ACCEPTED_DEPTHS):
     """Render H1–H3 grain on the body take, guided by the aligned dry take.
 
-    Default depths reproduce take 2 of Rasp-Ah-Low-Grain.wav. Input integers
+    Default depths reproduce take 2 of throat-riot-Ah-Low-Grain.wav. Input integers
     are interpreted as signed PCM, while floating-point inputs use ordinary
     full-scale audio units. Returns a mono float32 array before PCM encoding.
     """

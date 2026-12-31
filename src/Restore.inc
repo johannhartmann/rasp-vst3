@@ -9,9 +9,9 @@
             record.append(bytes,n);
             if (record.find("\xfe\0",previous ? previous-1 : 0,2)!=std::string::npos) break;
         }
-        rasp::StateReader decoded;
+        throat_riot::StateReader decoded;
         const ScopedSafeLocale locale;
-        if (!decoded.parse(record) || fParameterCount!=rasp::HostCount) return V3_INVALID_ARG;
+        if (!decoded.parse(record) || fParameterCount!=throat_riot::HostCount) return V3_INVALID_ARG;
         const String mode(decoded.legacy ? "legacy-02" : "independent-1");
         fStateMap["engine"]=mode;
         fPlugin.setState("engine",mode);

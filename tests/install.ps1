@@ -11,7 +11,7 @@ $originalSystem = $env:CommonProgramFiles
 $build = (Resolve-Path -LiteralPath "$PSScriptRoot\..\build").Path
 $work = Join-Path $build ('install-check-' + [guid]::NewGuid().ToString('N'))
 
-function Assert-RaspBundle([string]$Expected,[string]$Actual) {
+function Assert-ThroatRiotBundle([string]$Expected,[string]$Actual) {
     $expectedFiles = Get-ChildItem -LiteralPath $Expected -Recurse -File
     $actualFiles = Get-ChildItem -LiteralPath $Actual -Recurse -File
     if ($expectedFiles.Count -ne $actualFiles.Count) { throw 'Bundle file count mismatch' }
@@ -26,35 +26,37 @@ function Assert-RaspBundle([string]$Expected,[string]$Actual) {
 try {
     $env:LOCALAPPDATA = Join-Path $work 'Local'
     $env:CommonProgramFiles = Join-Path $work 'System'
-    $target = Join-Path $env:LOCALAPPDATA 'Programs\Common\VST3\Rasp.vst3'
+    $target = Join-Path $env:LOCALAPPDATA 'Programs\Common\VST3\throat-riot.vst3'
     $new = (Resolve-Path -LiteralPath $Bundle).Path
     $old = (Resolve-Path -LiteralPath $Previous).Path
+    $oldName = Split-Path -Leaf $old
+    $oldTarget = Join-Path (Split-Path -Parent $target) $oldName
     # Moving from x64 to the combined bundle can keep exactly the same x64 DLL.
     # The integrity checks below must then distinguish the two directory trees.
     if ($old -eq $new) {
         throw 'Two separate bundles required'
     }
     & $Installer -Bundle $old
-    Assert-RaspBundle $old $target
+    Assert-ThroatRiotBundle $old $oldTarget
     $refused = $false
-    try { & $Installer -Bundle $new } catch { if ($_ -notlike '*Rasp exists*') { throw }; $refused=$true }
+    try { & $Installer -Bundle $new } catch { if ($_ -notlike '*Throat Riot exists*') { throw }; $refused=$true }
     if (!$refused) { throw 'Overwrote bundle without explicit update' }
-    Assert-RaspBundle $old $target
+    Assert-ThroatRiotBundle $old $oldTarget
     & $Installer -Bundle $new -Update
-    Assert-RaspBundle $new $target
-    $copies = @(Get-ChildItem -LiteralPath "$env:LOCALAPPDATA\Rasp\Backups" -Directory)
+    Assert-ThroatRiotBundle $new $target
+    $copies = @(Get-ChildItem -LiteralPath "$env:LOCALAPPDATA\throat-riot\Backups" -Directory)
     if ($copies.Count -ne 1) { throw 'Expected one backup' }
-    $backup = Join-Path $copies[0].FullName 'Rasp.vst3'
-    Assert-RaspBundle $old $backup
+    $backup = Join-Path $copies[0].FullName $oldName
+    Assert-ThroatRiotBundle $old $backup
     & $Installer -Bundle $backup -Update
-    Assert-RaspBundle $old $target
-    Assert-RaspBundle $old $backup
+    Assert-ThroatRiotBundle $old $oldTarget
+    Assert-ThroatRiotBundle $old $backup
     $quarantine = Join-Path $work 'uninstalled'
-    [IO.Directory]::Move($target,$quarantine)
-    if (Test-Path -LiteralPath $target) { throw 'Still installed' }
-    Assert-RaspBundle $old $quarantine
+    [IO.Directory]::Move($oldTarget,$quarantine)
+    if ((Test-Path -LiteralPath $target) -or (Test-Path -LiteralPath $oldTarget)) { throw 'Still installed' }
+    Assert-ThroatRiotBundle $old $quarantine
     & $Installer -Bundle $new -AllUsers
-    Assert-RaspBundle $new (Join-Path $env:CommonProgramFiles 'VST3\Rasp.vst3')
+    Assert-ThroatRiotBundle $new (Join-Path $env:CommonProgramFiles 'VST3\throat-riot.vst3')
     $refused = $false
     try { & $Installer -Bundle $new } catch { if ($_ -notlike '*Duplicate plug-in*') { throw }; $refused=$true }
     if (!$refused) { throw 'Duplicate scan paths permitted' }

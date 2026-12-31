@@ -38,7 +38,7 @@ def build(out, tracks, *, bits=16, lufs=-28):
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     metadata = dict(labels=LABELS, pairs=PAIRS, tracks=[])
-    with tempfile.TemporaryDirectory(prefix="rasp-web-") as temp:
+    with tempfile.TemporaryDirectory(prefix="throat-riot-web-") as temp:
         dest = Path(temp) / "audio.flac"
         for track in tracks:
             missing = set(LABELS) - track["files"].keys()
@@ -117,7 +117,7 @@ HTML = r"""<!doctype html>
 <meta name="theme-color" content="#101113">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
-<title>Rasp · Rattle and creaking</title>
+<title>Throat Riot · Rattle and creaking</title>
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}
@@ -270,7 +270,7 @@ kbd{padding:3px 5px;border-radius:5px;border:1px solid #3c3e43;line-height:1;fon
 </svg>
 <div class="frame">
 <header>
-<div class="word"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M2 13v5m4-9v12m4-17v22m4-17v11m4-15v18m4-13v10m4-7v4"/></svg>RASP<span>Rattle &amp; creaking</span></div>
+<div class="word"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M2 13v5m4-9v12m4-17v22m4-17v11m4-15v18m4-13v10m4-7v4"/></svg>THROAT RIOT<span>Rattle &amp; creaking</span></div>
 <div class="formats"><span>48 kHz</span><i class="dot bits"></i><span class="bits">@@BITS@@ bit</span><i class="dot"></i><span>@@LEVEL@@</span></div>
 </header>
 <main>

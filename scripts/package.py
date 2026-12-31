@@ -1,4 +1,4 @@
-"""Assemble tested Rasp bundles without altering the input files."""
+"""Assemble tested Throat Riot bundles without altering the input files."""
 import argparse
 from hashlib import sha256
 from pathlib import Path
@@ -10,7 +10,7 @@ from check_pe import verify
 from check_resources import inventory
 
 root = Path(__file__).resolve().parents[1]
-version = re.search(r'project\(Rasp VERSION ([\d.]+)', (root/'CMakeLists.txt').read_text())[1]
+version = re.search(r'project\(throat-riot VERSION ([\d.]+)', (root/'CMakeLists.txt').read_text())[1]
 parser = argparse.ArgumentParser()
 parser.add_argument('x64',type=Path)
 parser.add_argument('--arm64',type=Path)
@@ -26,7 +26,7 @@ try:
 except (ValueError,OSError) as exc:
     parser.error(str(exc))
 args.out.mkdir(parents=True,exist_ok=False)
-bundle = args.out/'Rasp.vst3'
+bundle = args.out/'throat-riot.vst3'
 resources = bundle/'Contents'/'Resources'
 
 
@@ -39,7 +39,7 @@ for arch, src in arches.items():
         continue
     if src!=args.x64 and inventory(src/'Contents'/'Resources') != expected:
         raise ValueError(f'{arch} resources differ')
-    path = Path('Contents')/(arch+'-win')/'Rasp.vst3'
+    path = Path('Contents')/(arch+'-win')/'throat-riot.vst3'
     module=bundle/path
     module.parent.mkdir()
     shutil.copyfile(src/path,module)
@@ -53,7 +53,7 @@ if signing:
         verify(module,arch,version)
 
 kind = 'Windows' if signing else ('Windows-unsigned' if args.arm64 else 'Windows-x64-unsigned')
-archive = args.out/f'Rasp-{version}-{kind}.zip'
+archive = args.out/f'throat-riot-{version}-{kind}.zip'
 with ZipFile(archive,'x',ZIP_DEFLATED) as z:
     for path in sorted(bundle.rglob('*')):
         if path.is_file():
@@ -64,14 +64,14 @@ with ZipFile(archive,'x',ZIP_DEFLATED) as z:
     targets = 'x64, ARM64 and Arm64EC' if args.arm64 else 'x64'
     status = 'signed with Authenticode' if signing else 'unsigned'
     readme,count = re.subn(r'<!-- package-info -->.*?<!-- /package-info -->',
-                            f'This {status} package contains Rasp {version} for {targets}.',
+                            f'This {status} package contains Throat Riot {version} for {targets}.',
                             readme,flags=re.S)
     if count!=1:
         raise ValueError('Missing or duplicated package information in README')
     readme += ('## Source and license\n\n'
-               '[Source and build instructions](https://github.com/johannhartmann/rasp-vst3) · '
+               '[Source and build instructions](https://github.com/johannhartmann/throat-riot) · '
                '[Changelog](CHANGELOG.md) · [MIT](LICENSE) · '
-               '[Third-party licenses](Rasp.vst3/Contents/Resources/NOTICES.txt)\n')
+               '[Third-party licenses](throat-riot.vst3/Contents/Resources/NOTICES.txt)\n')
     z.writestr('README.md', readme)
     for file in ('WINDOWS.md','CHANGELOG.md','LICENSE','scripts/install.ps1'):
         z.write(root/file,file)

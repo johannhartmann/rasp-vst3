@@ -60,8 +60,8 @@ Guarantees of origin shall be: [references/README.md](references/README.md),
 [../examples/README.md](../examples/README.md).
 
 Only the Ah adds two historical references: the second complete
-Take off `Rasp-Ah-Low-Grain.wav` and the fourth Ah-Take (VST3 0.2.0 at 100%)
-from `Rasp-0.1-vs-0.2.wav`. Both of these are documented by the
+Take off `throat-riot-Ah-Low-Grain.wav` and the fourth Ah-Take (VST3 0.2.0 at 100%)
+from `throat-riot-0.1-vs-0.2.wav`. Both of these are documented by the
 Sample length and pause. The following spoken part of the old
 Comparison file is not used. These references contain earlier
 Edits and are not isolated one-parameter variants of the new model.

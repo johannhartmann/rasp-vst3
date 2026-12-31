@@ -1,6 +1,6 @@
 # Offline vocal experiments · Rasp, growl, rattle and pitched creaking
 
-The two renderers take a single dry vocal. The focused comparison follows the changes to rattle and creaking. The full comparison also includes rasp, growl, a combined phrase model, distortion and diagnostic controls. The baseline is [rasp-vst3 at 4d936c8](https://github.com/johannhartmann/rasp-vst3/tree/4d936c8b85393b4abeffb0931939aefc53370f14). The live plug-in is unchanged.
+The two renderers take a single dry vocal. The focused comparison follows the changes to rattle and creaking. The full comparison also includes rasp, growl, a combined phrase model, distortion and diagnostic controls. The baseline is [throat-riot at 4d936c8](https://github.com/johannhartmann/throat-riot/tree/4d936c8b85393b4abeffb0931939aefc53370f14). The live plug-in is unchanged.
 
 ## Quick start
 
@@ -15,7 +15,7 @@ python3 -m unittest discover -s research/physical -v
 python3 research/physical/render_contacts.py --output build/ah examples/input/ahh.wav
 ```
 
-Open `build/ah/Rasp-Rattle-Creaking.html`. Substitute your own vocal or pass several paths to compare different performances. For just the new effects and dry vocal, use `--new-only`. The two independent depth flags are `--rattle` and `--creak`, ranging from 0 to 1. `--automation research/physical/contact-automation.csv` demonstrates time in seconds and linear depth changes for both effects.
+Open `build/ah/throat-riot-Rattle-Creaking.html`. Substitute your own vocal or pass several paths to compare different performances. For just the new effects and dry vocal, use `--new-only`. The two independent depth flags are `--rattle` and `--creak`, ranging from 0 to 1. `--automation research/physical/contact-automation.csv` demonstrates time in seconds and linear depth changes for both effects.
 
 ## Reproduce both listening studies
 
@@ -29,7 +29,7 @@ python3 research/physical/render_physical.py --output build/physical
 python3 research/physical/phrase_reel.py build/physical
 ```
 
-Each comparison writes its own self-contained HTML player and aligned FLAC files. The focused renderer also produces `Rasp-Rattle-Creaking-AB.wav` when run on the reference set. The wider study produces `Rasp-Listening-Lab.html` and the reel script adds `Rasp-Phrase-AB.wav`. Keep all generated audio, player exports and measurements under the ignored build directory. The scripts import Python baselines from the current checkout. Use `--repo` only with a trusted alternative checkout.
+Each comparison writes its own self-contained HTML player and aligned FLAC files. The focused renderer also produces `throat-riot-Rattle-Creaking-AB.wav` when run on the reference set. The wider study produces `throat-riot-Listening-Lab.html` and the reel script adds `throat-riot-Phrase-AB.wav`. Keep all generated audio, player exports and measurements under the ignored build directory. The scripts import Python baselines from the current checkout. Use `--repo` only with a trusted alternative checkout.
 
 ## Full study and integration points
 

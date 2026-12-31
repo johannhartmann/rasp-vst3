@@ -15,7 +15,7 @@ SOURCES = [
 
 
 def get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "Rasp-reference-research/1.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "throat-riot-reference-research/1.0"})
     with urllib.request.urlopen(req, timeout=30) as response:
         return response.read()
 

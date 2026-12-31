@@ -31,7 +31,7 @@ def compare():
     assert true_peak(demo)<-1.
     sf.write(OUT/'Before-After.wav',demo,SR,subtype='PCM_24')
     lines = [f"""<!DOCTYPE html><html lang="en"><meta charset="utf-8">
-<title>Rasp · Listening series 2</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Throat Riot · Listening series 2</title><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>body{{margin:4vw auto;max-width:950px;padding:0 20px;font:17px/1.5 system-ui;background:#101b22;color:#e3edef}}
 section{{margin:2em 0;border-top:1px solid #496069}}h2,a{{color:#8fddc9}}
 div{{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:18px}}

@@ -59,7 +59,7 @@ def main():
                 data = (args.from_dir / path.name).read_bytes()
             else:
                 req = urllib.request.Request(
-                    item["input"], headers={"User-Agent": "Rasp-reference-research/1.0"}
+                    item["input"], headers={"User-Agent": "throat-riot-reference-research/1.0"}
                 )
                 with urllib.request.urlopen(req, timeout=30) as response:
                     data = response.read()

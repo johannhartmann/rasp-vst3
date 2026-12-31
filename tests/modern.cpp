@@ -4,7 +4,7 @@
 #include <avrt.h>
 #pragma comment(lib,"avrt.lib")
 #endif
-#include "RaspDSP.h"
+#include "ThroatRiotDSP.h"
 #include "dsp/ScopedFlush.h"
 #include <cstring>
 #include <limits>
@@ -29,10 +29,10 @@ void operator delete[](void* p) noexcept { ::operator delete(p); }
 void operator delete[](void* p,std::size_t) noexcept { ::operator delete(p); }
 
 static void require(bool test) { if (!test) throw std::runtime_error("DSP regression"); }
-using namespace rasp;
+using namespace throat_riot;
 static void checkFlush() {
 #if defined(_M_X64) && !defined(_M_ARM64EC)
-    RaspDSP dsp;
+    ThroatRiotDSP dsp;
     dsp.prepare(48000);
     const unsigned initial=_mm_getcsr();
     const unsigned clean=(initial | _MM_MASK_UNDERFLOW) & ~(_MM_FLUSH_ZERO_ON | 0x40u);
@@ -93,7 +93,7 @@ static int benchmark(bool realtime) {
     float input[4800], peak=0;
     for (int i=0;i<4800;++i)
         input[i]=.15f*std::sin(.001308997f*19*i)+.1f*std::sin(.001308997f*95*i);
-    RaspDSP dsp;
+    ThroatRiotDSP dsp;
     dsp.prepare(48000);
 #ifdef _WIN32
     DWORD task=0;
@@ -150,6 +150,11 @@ int main(int argc,char** argv) {
     for (auto& p:factory()) {
         std::stringstream s;
         writePreset(s,p.values);
+        require(s.str().find("Throat Riot 1\n")==0);
+        std::istringstream previous("Rasp 1\r\n"+s.str().substr(s.str().find('\n')+1));
+        Values recalled{};
+        require(readPreset(previous,recalled));
+        for (unsigned i=0;i<Count;++i) require(std::abs(recalled[i]-p.values[i])<.0001f);
         s<<"unknown 400\n";
         Values w;
         require(readPreset(s,w));
@@ -178,7 +183,7 @@ int main(int argc,char** argv) {
             if ((t>.015f && t<.040f) || (t>.63f && t<.65f)) require(accent>.99f);
             if ((t>.114f && t<.61f) || t>.725f) require(accent==0);
         }
-        RaspDSP dsp;
+        ThroatRiotDSP dsp;
         dsp.prepare(rate);
         Values off{0,0,0,0,1,1}, all{1,1,1,1,1,1};
         for (int i=0;i<rate/2;++i)

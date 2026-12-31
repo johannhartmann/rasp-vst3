@@ -4,7 +4,7 @@
 #include <xmmintrin.h>
 #endif
 
-namespace rasp {
+namespace throat_riot {
 // Compute the inclusive range [low, high]. Row zero is the newest sample.
 // Keep the summation order for each lag identical to the legacy tracker.
 inline void pitchSums(const float* history, int rows, int stride, int low, int high,

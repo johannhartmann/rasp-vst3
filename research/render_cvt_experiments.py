@@ -69,8 +69,8 @@ def metrics(x,y,exp):
 
 def legacy_ah(length):
     result={}
-    for key,file,section in [('legacy_grain','research/listening/Rasp-Ah-Low-Grain.wav',1),
-                             ('legacy_growl','examples/Rasp-0.1-vs-0.2.wav',3)]:
+    for key,file,section in [('legacy_grain','research/listening/throat-riot-Ah-Low-Grain.wav',1),
+                             ('legacy_growl','examples/throat-riot-0.1-vs-0.2.wav',3)]:
         x,sr=sf.read(ROOT/file,dtype='float64')
         assert sr==48000 and x.ndim==1
         offset=section*(length+round(.22*sr))
@@ -183,9 +183,9 @@ def render():
 def write_page(manifest):
     data=json.dumps(manifest,ensure_ascii=False).replace('</','<\\/')
     page='''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Rasp · CVT experiments</title><style>
+<title>Throat Riot · CVT experiments</title><style>
 :root{color-scheme:dark}body{margin:0;background:#101722;color:#e5edf8;font:16px/1.6 system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:28px}h1{font-size:clamp(28px,5vw,46px);line-height:1.15}h2{font-size:22px}p{max-width:85ch}.muted{color:#a7b6c8}a{color:#8ed9e0}section,details{background:#1b2737;border:1px solid #34455d;padding:22px;border-radius:14px;margin:22px 0}.row{display:flex;gap:14px;flex-wrap:wrap;align-items:center}.box{flex:1;min-width:260px}select,button,input{font:inherit;padding:10px;border:1px solid #526784;border-radius:7px;background:#23374c;color:#fff}select{max-width:100%;width:100%}button{cursor:pointer}button.active{background:#21656a;border-color:#86e2d9}audio{width:100%;margin:12px 0}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:10px;border-bottom:1px solid #3d5069;text-align:left}.scroll{overflow:auto}summary{cursor:pointer;font-weight:650}label{display:block;margin:10px 0}img{max-width:100%;height:auto}.pill{display:inline-block;background:#29445b;border-radius:20px;padding:4px 12px}.note{border-left:3px solid #e7b76c;padding-left:16px}.ratings label{display:inline-block;margin-right:15px}.ratings input{width:46px}
-</style><main><p class="muted">RASP / OFFLINE EXPERIMENTS</p><h1>Add roughness.<br>Keep the melody.</h1>
+</style><main><p class="muted">THROAT RIOT / OFFLINE EXPERIMENTS</p><h1>Add roughness.<br>Keep the melody.</h1>
 <p>Four human takes with separate Rasp, Growl, Creaking and Rattle treatments at −23 LUFS, 48 kHz mono. These experiments do not establish that the DSP reproduces a CVT technique.</p>
 <p class="note">Judge melody, vowel tone, consonants and cohesion separately. After listening, read the <a href="../../research/CVT_LISTENING_NOTES.md">first listening notes</a>.</p>
 <section><label for="take">1 · Source take</label><select id="take"></select><p id="sourceInfo" class="muted"></p>
@@ -199,7 +199,7 @@ def write_page(manifest):
 <p><a href="manifest.json">Parameters, credits and checksums</a> · <a href="measurements.csv">Measurements</a> · <a href="../../research/CVT_EXPERIMENTS.md">Methods and limitations</a> · <a href="../cvt-analysis/index.html">CVT analysis</a></p></main>
 <script>const data=DATA;
 const $=id=>document.getElementById(id);let current=null,hidden=false,pair={},scores=[];
-try{scores=JSON.parse(localStorage.getItem('rasp-cvt-scores-v1')||'[]')}catch(e){}
+try{scores=JSON.parse(localStorage.getItem('throat-riot-cvt-scores-v1')||'[]')}catch(e){}
 const shortlist=['dry','rasp_2_50_protected','rasp_4_50_adaptive','rasp_2_90_protected','growl_85_15','growl_follow_15','creak_16','rattle_24','combo_15'];
 data.sources.forEach(s=>$('take').add(new Option(s.label,s.id)));
 function renderRows(){return data.renders.filter(r=>r.take===$('take').value)}
@@ -213,8 +213,8 @@ $('take').onchange=loadTake;$('playA').onclick=()=>play('a');$('playB').onclick=
 $('blind').onclick=()=>{document.querySelectorAll('audio').forEach(a=>a.pause());const choices=shortlist.filter(k=>renderRows().some(r=>r.name===k));let a=choices[Math.floor(Math.random()*choices.length)],b=a;while(a===b)b=choices[Math.floor(Math.random()*choices.length)];restoreChoices(a,b);setFiles();hidden=true;current=null;['a','b'].forEach(k=>{$(k).replaceChildren(new Option('Blind '+k.toUpperCase(),pair[k].name));$(k).disabled=true});$('playing').textContent='New blind pair ready.'};
 $('reveal').onclick=()=>{hidden=false;restoreChoices(pair.a.name,pair.b.name);$('playing').textContent='A: '+pair.a.label+' | B: '+pair.b.label};
 ['A','B'].forEach(k=>{const d=document.createElement('div');const title=document.createElement('b');title.textContent=k+' ';d.append(title);['Melody','Cohesion','Consonants','Roughness'].forEach(metric=>{const l=document.createElement('label');l.textContent=metric+' ';const input=document.createElement('input');input.type='number';input.min=1;input.max=5;input.value=3;input.id='score_'+k+'_'+metric;l.append(input);d.append(l)});$('ratings').append(d)});
-$('save').onclick=()=>{const r={time:new Date().toISOString(),take:$('take').value,a:pair.a.name,b:pair.b.name,blind:hidden,note:$('note').value,scores:{}};document.querySelectorAll('#ratings input').forEach(x=>r.scores[x.id]=Number(x.value));scores.push(r);try{localStorage.setItem('rasp-cvt-scores-v1',JSON.stringify(scores));$('saved').textContent='Rating saved locally.'}catch(e){$('saved').textContent='Saved in memory. Export the JSON now.'}};
-$('export').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(scores,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='rasp-cvt-ratings.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$('save').onclick=()=>{const r={time:new Date().toISOString(),take:$('take').value,a:pair.a.name,b:pair.b.name,blind:hidden,note:$('note').value,scores:{}};document.querySelectorAll('#ratings input').forEach(x=>r.scores[x.id]=Number(x.value));scores.push(r);try{localStorage.setItem('throat-riot-cvt-scores-v1',JSON.stringify(scores));$('saved').textContent='Rating saved locally.'}catch(e){$('saved').textContent='Saved in memory. Export the JSON now.'}};
+$('export').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(scores,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='throat-riot-cvt-ratings.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 ['A_Creaking','B_Distortion','C_Rattle','D_Growl'].forEach(k=>['M','F'].forEach(v=>{const label=document.createElement('p');label.textContent=k.replace('_',' ')+' · '+v;const a=document.createElement('audio');a.controls=true;a.preload='none';a.src='../cvt-comparison/'+k+'_'+v+'.wav';$('references').append(label,a)}));
 document.querySelectorAll('audio').forEach(a=>a.addEventListener('play',()=>{document.querySelectorAll('audio').forEach(b=>{if(a!==b)b.pause()});if(a===$('audioA')||a===$('audioB'))current=a}));loadTake();
 </script></html>'''
