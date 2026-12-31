@@ -58,11 +58,11 @@ def main():
                     ('new', render(new, dry, RATE, args.percent))]
         if args.percent != 100:
             variants.append(('new 100%', render(new, dry, RATE, 100)))
-        dry_lufs, _ = measure(dry)
+        dry_lufs, dry_peak = measure(dry)
         for i, (name, variant) in enumerate(variants):
             if len(dry) != len(variant):
                 raise ValueError(f'Host returned {len(variant)} samples for {len(dry)} input samples.')
-            lufs, peak = measure(variant)
+            lufs, peak = (dry_lufs, dry_peak) if i == 0 else measure(variant)
             gain_db = dry_lufs - lufs
             max_true_peak = max(max_true_peak, peak + gain_db)
             pause = group_gap if i == len(variants) - 1 else gap

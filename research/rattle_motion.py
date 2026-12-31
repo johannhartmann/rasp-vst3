@@ -69,5 +69,5 @@ def render(x, controls, confidence, seed=613):
     # Keep lower registers centred on the sung note even in long passages.
     bottom = rms(low(body,260,4),9)/local
     protect = 1.-.44*smoothstep((bottom-.08)/.25)
-    return dict(melodisch=x+protect*(intensity*mix*(melodic-.17*body)+onset),
-                markant=x+np.sqrt(protect)*(intensity*mix*(strong-.33*body)+onset))
+    return dict(melodic=x+protect*(intensity*mix*(melodic-.17*body)+onset),
+                bold=x+np.sqrt(protect)*(intensity*mix*(strong-.33*body)+onset))

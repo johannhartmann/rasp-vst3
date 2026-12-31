@@ -1,0 +1,10 @@
+Rasp code and rasp.jpeg artwork © Johann Hartmann, MIT. See LICENSE.txt.
+DPF and DGL © 2012-2026 Filipe Coelho <falktx@falktx.com>.
+travesty © 2021-2026 Filipe Coelho <falktx@falktx.com>.
+The ISC terms in DPF-LICENSE.txt apply to both. The private VST3 adapter
+copy has changes to latency reporting, output events, automation queues, parameter flushing, bypass and project restoration.
+Pugl © 2011-2026 David Robillard. See Pugl/COPYING and Pugl/LICENSES.
+NanoVG and Fontstash © Mikko Mononen. See NanoVG.txt.
+stb_image and stb_truetype by Sean Barrett and contributors, public domain.
+DejaVu Sans font terms are in FONT.txt.
+The Steinberg SDK is used only for tests. No recordings are distributed.

@@ -58,14 +58,14 @@ def render():
         diff = grouped(x,d,c)
         assert np.isfinite(diff).all() and len(diff)==len(x)
         y, gain = matched(x+diff,LEVEL)
-        path = folder/'gruppen.wav'
+        path = folder/'groups.wav'
         sf.write(path,y,SR,subtype='PCM_24')
         a,s = sf.read(path)
         peak = true_peak(a)
         level = pyln.Meter(SR).integrated_loudness(a)
         assert s==SR and len(a)==len(x) and peak< -1. and abs(level-LEVEL)<.03
         results[take] = dict(lufs=level,dbtp=peak,gain_db=gain,sha256=sha(path))
-    (OUT/'gruppen.json').write_text(json.dumps(results,indent=2),encoding='utf8')
+    (OUT/'groups.json').write_text(json.dumps(results,indent=2),encoding='utf8')
 
 
 if __name__ == '__main__':

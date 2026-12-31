@@ -126,19 +126,19 @@ def local_windows(x, row):
         results.append(result)
         fig,axs=plt.subplots(3,1,figsize=(12,8),constrained_layout=True)
         axs[0].plot(np.arange(len(seg))/FS*1000,seg,lw=.7)
-        axs[0].set_xlim(0,100);axs[0].set_xlabel('Erste 100 ms im Fenster');axs[0].set_ylabel('Amplitude')
-        carrier_text=f'Rasterkandidat {carrier:.1f} Hz (keine bestätigte Melodienote)' if carrier else 'Kein belastbarer Melodieraster-Kandidat'
+        axs[0].set_xlim(0,100);axs[0].set_xlabel('First 100 ms of the window');axs[0].set_ylabel('Amplitude')
+        carrier_text=f'Grid candidate {carrier:.1f} Hz (unconfirmed pitch)' if carrier else 'No reliable pitch grid candidate'
         axs[0].set_title(f'{row["key"]} | {start:.2f}–{end:.2f} s | '+carrier_text)
         axs[1].plot(f,10*np.log10(np.maximum(power,1e-20)/power.max()),color='black',lw=1)
         if carrier:
             for c in np.arange(carrier,4000,carrier): axs[1].axvline(c,color='teal',lw=.8,alpha=.7)
-        axs[1].set_xlim(0,1800);axs[1].set_ylim(-65,3);axs[1].set_xlabel('Hz | grün: ganzzahlige Vielfache des Rasterkandidaten');axs[1].set_ylabel('dB relativ zum Maximum')
+        axs[1].set_xlim(0,1800);axs[1].set_ylim(-65,3);axs[1].set_xlabel('Hz | green lines show candidate harmonics');axs[1].set_ylabel('dB relative to maximum')
         axs[2].plot(lags/FS*1000,ac)
         if carrier:
             for d in [1,2,3,4,5]:
                 lag=d/carrier*1000
                 if lag<=25: axs[2].axvline(lag,color='teal',alpha=.5)
-        axs[2].set_xlim(0,25);axs[2].set_ylim(-1,1);axs[2].set_xlabel('Verzögerung (ms) | grün: T, 2T, …');axs[2].set_ylabel('Normierte Korrelation')
+        axs[2].set_xlim(0,25);axs[2].set_ylim(-1,1);axs[2].set_xlabel('Delay (ms) | green marks T, 2T, …');axs[2].set_ylabel('Normalized correlation')
         fig.savefig(OUT/f'{row["key"]}_window_{wi+1}.png',dpi=140);plt.close(fig)
         print('WINDOW',row['key'],start, 'carrier',carrier,'adaptive H',result['adaptive_harmonic_fraction_median'],
               'half/third',ratios,
@@ -217,26 +217,26 @@ def publish(rows, summary, windows):
         key=row['key']
         details=[]
         for w in [w for w in windows if w['key']==key]:
-            carrier=f'{w["candidate_carrier_hz"]:.1f} Hz' if w['candidate_carrier_hz'] else 'nicht belastbar'
-            mod=' / '.join(f'{v["peak_20_150_hz"]:.0f} Hz'+(' (Suchrand)' if v['peak_near_search_boundary'] else '') for v in w['envelope_bands'])
+            carrier=f'{w["candidate_carrier_hz"]:.1f} Hz' if w['candidate_carrier_hz'] else 'unreliable'
+            mod=' / '.join(f'{v["peak_20_150_hz"]:.0f} Hz'+(' (search boundary)' if v['peak_near_search_boundary'] else '') for v in w['envelope_bands'])
             winfile=f'{key}_window_{w["window_index"]+1}.png'
             details.append(f'<tr><td>{w["start_s"]:.2f}–{w["end_s"]:.2f} s</td><td>{carrier}</td><td>{mod}</td><td><a href="{winfile}">Details</a></td></tr>')
         cards.append(f'''<section><h2>{html.escape(key.replace('_',' '))}</h2>
 <audio controls preload="none" src="../cvt-comparison/{key}.wav"></audio>
-<p>Vollständige Hörkopie bei −23 LUFS; Zeitmarken beziehen sich auf diesen Player.</p>
-<a href="{key}_overview.png"><img loading="lazy" src="{key}_overview.png" alt="Spektrum und Wiederholraten {key}"></a>
-<div class="scroll"><table><thead><tr><th>Zeitfenster</th><th>Rasterkandidat</th><th>Hüllkurvenmaximum: unteres / oberes Band</th><th>Plot</th></tr></thead><tbody>{''.join(details)}</tbody></table></div>
-<p><a href="{key}_frames.csv">Zeitaufgelöste Messwerte (CSV)</a></p></section>''')
-    page='''<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CVT – akustische Analyse</title><style>
+<p>Full take at −23 LUFS. Timestamps refer to this player.</p>
+<a href="{key}_overview.png"><img loading="lazy" src="{key}_overview.png" alt="Spectrum and repetition rates {key}"></a>
+<div class="scroll"><table><thead><tr><th>Window</th><th>Grid candidate</th><th>Envelope peak by band (low / high)</th><th>Plot</th></tr></thead><tbody>{''.join(details)}</tbody></table></div>
+<p><a href="{key}_frames.csv">Frame data (CSV)</a></p></section>''')
+    page='''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CVT – acoustic analysis</title><style>
 body{margin:0;background:#111720;color:#e8eef5;font:16px/1.6 system-ui,sans-serif}main{max-width:1120px;margin:auto;padding:28px}h1{line-height:1.2}a{color:#7ed4df}section{margin:26px 0;padding:24px;background:#1a2532;border-radius:12px}img{width:100%;height:auto;background:white}audio{width:100%}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:10px;text-align:left;border-bottom:1px solid #465260}.scroll{overflow:auto}p{max-width:90ch}.note{border-left:4px solid #efbd66;padding-left:16px}
-</style><main><h1>CVT: Rauigkeit und melodisches Raster</h1>
-<p class="note">Messungen und visuelle Spektralanalyse, kein eigenes Hörurteil. Ein Rasterkandidat ist keine bestätigte gesungene Note. Zusätzliche Spektrallinien und Hüllkurvenbewegungen bestimmen nicht eindeutig die beteiligte Anatomie.</p>
-<p><a href="../../research/references/cvt/ANALYSIS.md">Befunde und konkrete DSP-Versuche</a> · <a href="../cvt-comparison/index.html">Pegelangepasster Hörvergleich</a> · <a href="spectrograms.png">Alle Spektrogramme</a> · <a href="windows.json">Detailmessungen (JSON)</a></p>
-<p>Die Spektrogramme zeigen den Verlauf der Obertonlinien. Bei den Details stehen zwei Hüllkurvenbänder (300–1200 und 1200–4000 Hz) nebeneinander; ihre Modulationsmaxima wurden zwischen 20 und 150 Hz gesucht. „Suchrand“ bedeutet, dass daraus keine eindeutige innere Modulationsrate abgeleitet wird.</p>
+</style><main><h1>CVT: roughness and harmonic grid</h1>
+<p class="note">These measurements and plots cannot establish the sung pitch or identify the anatomy behind extra spectral lines and envelope motion. Listen before judging the sound.</p>
+<p><a href="../../research/references/cvt/ANALYSIS.md">Findings and DSP experiments</a> · <a href="../cvt-comparison/index.html">Level-matched listening comparison</a> · <a href="spectrograms.png">All spectrograms</a> · <a href="windows.json">Detailed measurements (JSON)</a></p>
+<p>Spectrograms show the harmonic trajectories. Each detail plot compares two envelope bands (300–1200 and 1200–4000 Hz) over 20–150 Hz modulation. Peaks at a search boundary give no reliable internal modulation estimate.</p>
 CARDS</main><script>document.querySelectorAll('audio').forEach(a=>a.addEventListener('play',()=>document.querySelectorAll('audio').forEach(b=>{if(a!==b)b.pause()})));</script></html>'''
     (OUT/'index.html').write_text(page.replace('CARDS',''.join(cards)),encoding='utf-8')
-    (OUT/'README.md').write_text('# CVT-Analyse\n\n[Analyseansicht](index.html) · [Befunde und nächste DSP-Versuche](../../research/references/cvt/ANALYSIS.md)\n\nReproduktion: `python research/analyze_cvt.py`. Keine eigenen Hörurteile; Rasterkandidaten sind keine bestätigten Melodienoten. Originale unverändert; Quellenprüfsummen und Messwerte: `research/references/cvt/analysis_metrics.json`.\n',encoding='utf-8')
+    (OUT/'README.md').write_text('# CVT analysis\n\n[Plots](index.html) · [Findings and experiments](../../research/references/cvt/ANALYSIS.md)\n\nRun `python research/analyze_cvt.py`. Pitch candidates are estimates. Originals are unchanged. See `research/references/cvt/analysis_metrics.json` for hashes and measurements.\n',encoding='utf-8')
     print(f'Published {len(rows)} recordings, {len(windows)} detail windows; original hashes unchanged.',flush=True)
 
 
@@ -269,23 +269,23 @@ def main():
         ax.pcolormesh(t, f, mag-top, vmin=-60, vmax=0, shading='auto', cmap='magma', rasterized=True)
         ax.set_ylim(0, 2500); ax.set_xlim(0, len(x)/FS)
         ax.set_title(f'{row["key"]} | CVT {row["voice"]} {row["cvt_number"]}')
-        ax.set_ylabel('Hz'); ax.set_xlabel('Zeit (s)')
+        ax.set_ylabel('Hz'); ax.set_xlabel('Time (s)')
         fig2, axs = plt.subplots(3, 1, figsize=(14, 8), sharex=True, constrained_layout=True)
         axs[0].plot(np.arange(len(x))/FS,x, lw=.4)
         axs[0].set_ylabel('Amplitude')
-        axs[0].set_title(row['key']+' | Pegel / Spektrum / Wiederholung (keine Melodietranskription)')
+        axs[0].set_title(row['key']+' | Level / spectrum / repetition (no pitch transcription)')
         axs[1].pcolormesh(t,f,mag-top,vmin=-60,vmax=0,shading='auto',cmap='magma',rasterized=True)
         axs[1].set_ylim(0,4000); axs[1].set_ylabel('Hz')
         times = np.array([r['time_s'] for r in active])
         axs[2].scatter(times,[r['strongest_repeat_hz'] for r in active],c=[r['max_acf'] for r in active],
-                       vmin=0,vmax=1,s=5,cmap='viridis', label='Stärkste ACF-Wiederholung')
-        axs[2].plot(times,[r['early_repeat_hz'] or np.nan for r in active],'.',ms=2,color='tomato',alpha=.6,label='Frühes starkes Maximum')
-        axs[2].set_ylim(40,900); axs[2].set_ylabel('Wiederholrate (Hz)'); axs[2].set_xlabel('Zeit (s)')
+                       vmin=0,vmax=1,s=5,cmap='viridis', label='Strongest ACF peak')
+        axs[2].plot(times,[r['early_repeat_hz'] or np.nan for r in active],'.',ms=2,color='tomato',alpha=.6,label='Early strong peak')
+        axs[2].set_ylim(40,900); axs[2].set_ylabel('Repetition rate (Hz)'); axs[2].set_xlabel('Time (s)')
         axs[2].legend(loc='upper right',fontsize=8)
         axs[2].set_xlim(0,len(x)/FS)
         fig2.savefig(OUT/f'{row["key"]}_overview.png',dpi=150); plt.close(fig2)
         print(row['key'], 'ACF p10/50/90', np.round(entry['max_acf_p10_p50_p90'],3), flush=True)
-    fig.suptitle('CVT: harmonische Linien und zusätzliche Struktur | 64-ms-Hann-Fenster; je Datei 60 dB Dynamik', fontsize=15)
+    fig.suptitle('CVT: harmonic lines and additional structure | 64 ms Hann window, 60 dB range per file', fontsize=15)
     fig.savefig(OUT/'spectrograms.png',dpi=150); plt.close(fig)
     (OUT/'summary.json').write_text(json.dumps({'analysis_rate': FS, 'frame_ms':80, 'hop_ms':10,
         'warning':'ACF measures repeating waveform patterns, not necessarily vocal-fold F0 or perceived pitch. Active mask does not identify singing or effect segments.',

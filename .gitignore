@@ -6,6 +6,14 @@ __pycache__/
 *.pyc
 .DS_Store
 .vs/
+*.pfx
+*.p12
+*.key
+*.p8
+*.pem
+*.cer
+*.mobileprovision
+/signing/
 /research/references/audio.tar.xz
 /research/references/emvd/
 /research/references/clean_female_*.mp3

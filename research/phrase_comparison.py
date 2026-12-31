@@ -4,10 +4,10 @@ import numpy as np
 import soundfile as sf
 from render_phrase_motion import OUT, ROOT, SR, SINGERS, DEPTHS, sha, true_peak
 
-NAMES = dict(dry='Original',auto='Automatik',rasp='Rasp',growl='Growl',
-             creak='Creaking',rattle='Rattle · bisher',gruppen='Rattle · Gruppen',
-             melodisch='Rattle · melodisch',markant='Rattle · markant',
-             manual='Handfassung',old='Frühere Mischung')
+NAMES = dict(dry='Original',auto='Auto',rasp='Rasp',growl='Growl',
+             creak='Creaking',rattle='Rattle · previous',groups='Rattle · Groups',
+             melodic='Rattle · melodic',bold='Rattle · bold',
+             manual='Manual',old='Earlier mix')
 
 
 def montage(name, cuts):
@@ -29,26 +29,26 @@ def page():
     assert len(manifest['records'])==len(SINGERS)*len(DEPTHS)
     assert all(sha(OUT/r['file'])==r['sha256'] for r in manifest['records'])
     assert all(sha(ROOT/'research'/f)==h for f,h in manifest['code'].items())
-    montage('Automatik.wav',[(t,a,['dry','auto']) for t,a in
+    montage('Auto.wav',[(t,a,['dry','auto']) for t,a in
                              [('emvd_high',9.65),('mid11',.05),('high24',.02)]])
-    montage('Farben.wav',[('emvd_high',9.65,list(NAMES)[:7])])
-    groups = json.loads((OUT/'gruppen.json').read_text(encoding='utf8'))
+    montage('Textures.wav',[('emvd_high',9.65,list(NAMES)[:7])])
+    groups = json.loads((OUT/'groups.json').read_text(encoding='utf8'))
     rattle = json.loads((OUT/'rattle.json').read_text(encoding='utf8'))
     assert all(sha(ROOT/'research'/f)==h for f,h in rattle['code'].items())
     assert len(rattle['records'])==2*len(SINGERS)
     for row in rattle['records']:
         assert sha(OUT/row['file'])==row['sha256']
         assert sha(OUT/row['take']/'controls.csv')==row['controls_sha256']
-    montage('Rattle-AB.wav',[(t,a,['dry','gruppen','melodisch','markant']) for t,a in
+    montage('Rattle-AB.wav',[(t,a,['dry','groups','melodic','bold']) for t,a in
                               [('emvd_high',9.65),('mid11',.05),('female',2.62)]])
     data = {}
     for take,label,*_ in SINGERS:
         paths = {k:f'{take}/{k}.wav' for k in DEPTHS}
-        paths['gruppen'] = f'{take}/gruppen.wav'
-        for key in ('melodisch','markant'):
+        paths['groups'] = f'{take}/groups.wav'
+        for key in ('melodic','bold'):
             paths[key] = f'{take}/{key}.wav'
-        assert sha(OUT/paths['gruppen'])==groups[take]['sha256']
-        for key,source in [('manual','akzente'),('old','blend')]:
+        assert sha(OUT/paths['groups'])==groups[take]['sha256']
+        for key,source in [('manual','accents'),('old','blend')]:
             rel = f'../vocal-motion/{take}/{source}.wav'
             if (OUT/rel).is_file():
                 paths[key] = rel

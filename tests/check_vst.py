@@ -1,11 +1,17 @@
 """End-to-end VST3 signal tests. Requires numpy, scipy and pedalboard."""
 import argparse
+import os
+import re
 import sysconfig
+import json
+import subprocess
+import tempfile
 from pathlib import Path
 
 import numpy as np
-from pedalboard import load_plugin
-from scipy.signal import butter, sosfilt
+
+from scipy.io import wavfile
+from scipy.signal import butter, resample_poly, sosfilt
 
 
 def vowel(sample_rate, pitch, seconds=2):
@@ -32,10 +38,208 @@ def pedalboard_path(bundle):
     return bundle
 
 
-def render(bundle, samples, rate, amount, block=128):
+LEGACY = b'__dpf_parameters_begin__\0rasp\00035.0\0__dpf_parameters_end__\0\xfe\0'
+# Captured using Pedalboard 0.9.26 with the released 0.2.0 VST3 at 35%.
+JUCE = (b'VC2!\xb6\0\0\0<?xml version="1.0" encoding="UTF-8"?> <VST3PluginState><IComponent>'
+        b'60.e8EYvY1WvElbg0VYzUlby8kXkcVZt80W.HWXyAG.yTiKv.vWeQFbl8EbgIWXsUFckI2beUlaj80W.3O.'
+        b'</IComponent></VST3PluginState>\0')
+HOST = None
+ARCH = None
+VERSION = re.search(r'project\(Rasp VERSION ([\d.]+)',
+                    (Path(__file__).resolve().parents[1]/'CMakeLists.txt').read_text(encoding='utf-8'))[1]
+
+
+if not __debug__:
+    raise RuntimeError("Signal checks require enabled Python assertions")
+
+
+def native(bundle, samples, rate, block, events, state=None, reject=False, *, mixed=False, offline=False):
+    with tempfile.TemporaryDirectory() as folder:
+        d = Path(folder)
+        samples.astype('float32').tofile(d/'in')
+        (d/'events').write_text(''.join(f'{pos} {i} {v}\n' for pos, i, v in events))
+        if state is not None:
+            (d/'state').write_bytes(state)
+        env = os.environ.copy()
+        for key,enabled in (('RASP_MIXED_BLOCKS',mixed),('RASP_OFFLINE',offline)):
+            env.pop(key,None)
+            if enabled:
+                env[key]='1'
+        result = subprocess.run([HOST, bundle, 'in', 'out', str(rate), str(block), 'events',
+                                 'state' if state is not None else '-'], cwd=d, env=env, capture_output=True)
+        if reject:
+            assert result.returncode == 1 and b'invalid state' in result.stderr, result
+            return
+        assert not result.returncode, result
+        data = json.loads((d/'out.json').read_text(encoding='utf8'))
+        assert data['layout']==[1, 1]
+        assert data['version']==VERSION, data
+        assert data['mixed']==int(mixed) and data['offline']==int(offline)
+        assert [p['id'] for p in data['parameters']]==list(range(8))
+        assert [p['default'] for p in data['parameters']]==[0,.35,0,0,0,0,0,0]
+        if ARCH:
+            assert Path(data['path']).parent.name == ARCH, data
+        assert Path(data['path']).is_relative_to(bundle.resolve()), data
+        out = np.fromfile(d/'out', 'float32')
+        assert len(out) == len(samples)+data['latency']
+        return out[data['latency']:], (d/'out.state').read_bytes(), data
+
+
+def render(bundle, samples, rate, amount, block=128, modern=None):
+    v = [amount] if modern is None else modern
+    if HOST:
+        return native(bundle, samples, rate, block,
+                      [(0,i+1,value) for i,value in enumerate(v if modern is not None else [amount/100])],
+                      LEGACY if modern is None else None)[0]
+    from pedalboard import load_plugin
     plugin = load_plugin(str(bundle))
-    plugin.rasp = float(amount)
+    if modern is None:
+        plugin.raw_state = JUCE
+        plugin.rasp = float(amount)
+    else:
+        for name,value in zip(('rasp','growl','creaking','rattle','rattle_character','auto'),v):
+            plugin.parameters[name].raw_value = float(value)
     return plugin(samples, rate, buffer_size=block).flatten()
+
+
+def check_queues(bundle, x, rate):
+    # Include simultaneous changes, short bypass gestures and multiple points
+    # per parameter, including a change on the last sample of a 1024 block.
+    frames = [0,17,111,125,260,1023,1024,1065,rate//2,rate//2+300,rate+1523]
+    events = [(frame,i+1,((j+2*i)%5)/4 if i!=4 else j%2)
+              for j,frame in enumerate(frames) for i in range(6)]
+    events.extend([(rate//2+50,7,1),(rate//2+455,7,0)])
+    events.sort()
+    expected, state, _ = native(bundle,x,rate,32,events)
+    for block in (32,127,1024):
+        queued, saved, _ = native(bundle,x,rate,-block,events)
+        err = np.max(np.abs(expected-queued))
+        print(rate, 'queue', block, 'max error', err, flush=True)
+        assert err < 1.e-5 and saved==state, (rate,block,err)
+    for offline in (False,True):
+        alt, saved, info = native(bundle,x,rate,-1024,events,mixed=True,offline=offline)
+        err = np.max(np.abs(expected-alt))
+        print(rate, 'mixed', 'offline' if offline else 'realtime', 'max error', err, flush=True)
+        assert err < 1.e-5 and saved==state and info['latency']>0
+
+
+def check_sung_vowel(bundle):
+    """Keep the original Ah audible under a substantial, irregular texture."""
+    rate, dry = wavfile.read(Path(__file__).resolve().parents[1]/'examples/input/ahh.wav')
+    assert rate == 48000 and dry.ndim == 1
+    for name, controls, floor in [('Rasp', [1], .18), ('Creak', [0,0,1], .05),
+                                  ('Melodic', [0,0,0,1], .10), ('Bold', [0,0,0,1,1], .14)]:
+        wet = render(bundle, dry, rate, 0, modern=controls)
+        # Discount pure gain so turning down the effect cannot pass this check.
+        residual = wet - dry * (np.dot(wet, dry) / np.dot(dry, dry))
+        strength = np.linalg.norm(residual) / np.linalg.norm(dry)
+        assert strength > floor, (name, 'insufficient texture', strength)
+
+        # This specific singer holds about 167 Hz. At 12 kHz compare peaks
+        # near one period (60..82 samples) and two (130..160) every 10 ms.
+        # A stronger two-cycle pattern can make the octave below take over.
+        voice = resample_poly(wet.astype(float), 1, 4)
+        frames = np.lib.stride_tricks.sliding_window_view(voice, 600)[::120]
+        doubled = 0
+        for frame in frames:
+            ref, search = frame[:340], frame[60:500]
+            energy = np.cumsum(np.r_[0., search**2])
+            norm = np.sqrt(np.dot(ref, ref) * (energy[340:] - energy[:-340]))
+            corr = np.correlate(search, ref) / np.maximum(norm, 1.e-15)
+            doubled += corr[70:].max() > corr[:23].max() + .02
+        print(name, 'Ah texture', round(float(strength), 3), 'double-period frames', doubled, '/', len(frames))
+        assert doubled < .10 * len(frames), (name, 'persistent octave below', doubled)
+
+
+def check_modern(bundle):
+    for rate in (44100,48000,96000):
+        x=vowel(rate,240)
+        def run(v,block=127,signal=x):
+            return render(bundle,signal,rate,0,block,modern=v)
+        assert np.array_equal(run([0,0,0,0,1,1]),x)
+        impulse=np.zeros_like(x)
+        impulse[0]=1
+        assert np.array_equal(run([1]*6,signal=impulse),impulse)
+        assert not run([1]*6,signal=impulse*0).any()
+        noise=sosfilt(butter(4,4200,'high',fs=rate,output='sos'),
+                      np.random.default_rng(42).normal(0,.08,x.size)).astype('float32')
+        for start in [0,rate//2]:
+            seq=noise.copy()
+            seq[:start]=x[:start]
+            delta=run([1]*6,signal=seq)-seq
+            tail=slice(start+round(.035*rate) if start else 0,None)
+            assert db_ratio(np.sum(delta[tail]**2),np.sum(seq[tail]**2)) < (-40 if start else -45)
+        for i in [0,1,2,3]:
+            prev=0
+            for dose in [.15,.5,1.]:
+                controls=[0]*6
+                controls[i]=dose
+                y=run(controls)
+                diff=np.linalg.norm(y-x)
+                assert np.isfinite(y).all() and diff>prev+1.e-3, (rate,i,dose,diff)
+                prev=diff
+        # A sustained periodic input should get one creaky onset. A constant
+        # half-rate component under the remaining vowel is a regression.
+        transient = run([0,0,1])-x
+        assert np.linalg.norm(transient[:rate//4])>.01, 'missing creak attack'
+        assert np.max(np.abs(transient[rate//2:]))<1.e-6, 'sustained creaking'
+        assert np.linalg.norm(run([0,0,0,1,1])-run([0,0,0,1,0]))>.01
+        assert np.linalg.norm(run([1,1,0,0,0,1])-run([1,1]))>.01
+        # Rattle character and phrase control must never activate a muted branch.
+        for v in ([.7,0,0,0],[0,.7,0,0],[0,0,.7,0]):
+            assert np.array_equal(run(v+[1]),run(v+[0]))
+        for v in ([0,0,.75,0],[0,0,0,.75],[0,0,0,.75,1]):
+            values = list(v)+[0]*(5-len(v))
+            assert np.array_equal(run(values+[1]),run(values+[0]))
+        for dose in (.15,.5,1.):
+            combo = run([dose,dose,dose,dose,1,dose])
+            assert np.isfinite(combo).all() and np.linalg.norm(combo-x)>.01
+        for controls in ([1,0],[0,1],[1,1],[1]*6):
+            wet=run(controls)
+            for block in (32,1024):
+                assert np.max(np.abs(wet-run(controls,block))) < 1.e-5
+            for pitch in (120,240,450):
+                original=vowel(rate,pitch)
+                section=slice(rate//2,rate*3//2)
+                spectrum=lambda z: np.abs(np.fft.rfft(z[section]*np.hanning(rate)))**2
+                change=run(controls,signal=original)
+                ref=spectrum(original)
+                final=spectrum(change)
+                delta=spectrum(change-original)
+                hz=np.arange(35,2800)
+                offset=np.abs((hz+pitch/2)%pitch-pitch/2)
+                motion=db_ratio(delta[hz[(offset>=32)&(offset<=95)]].sum(),ref.sum())
+                melody=db_ratio(final[pitch],ref[pitch])
+                print(rate,pitch,controls,'melody / sidebands dB',round(melody,1),round(motion,1))
+                assert -7 < melody < 7 and -42 < motion < 2
+        if HOST:
+            check_queues(bundle,x,rate)
+            passed,state,_=native(bundle,x,rate,127,[(0,1,1),(0,7,1)])
+            assert np.array_equal(passed,x) and b'dpf_bypass' in state
+            assert np.array_equal(native(bundle,x,rate,64,[],state)[0],x)
+            toggled=native(bundle,x,rate,32,[(0,1,1),(rate//2,7,1),(rate,7,0)])[0]
+            assert np.array_equal(toggled[rate*3//4:rate-1024],x[rate*3//4:rate-1024])
+            assert np.linalg.norm(toggled[-rate//2:]-x[-rate//2:])>.1
+            events=[(j*1201,i+1,((j+2*i)%5)/4 if i!=4 else j%2)
+                    for j in range(50) for i in range(6)]
+            a,state,data=native(bundle,x,rate,32,events)
+            if rate==48000:
+                again,saved,_=native(bundle,x,rate,32,events)
+                assert np.array_equal(a,again) and saved==state, "reload mismatch"
+                dense=[(j,i,((i+j)%2)) for j in range(1024) for i in range(1,8)]
+                one=native(bundle,x[:4096],rate,-1,dense)
+                many=native(bundle,x[:4096],rate,-1024,dense)
+                assert np.array_equal(one[0],many[0]) and one[1]==many[1]
+            print(data,flush=True)
+            assert np.max(np.abs(a-native(bundle,x,rate,1024,events)[0]))<1.e-5
+            assert b'independent-1' in state
+            b,restored,_=native(bundle,x,rate,127,[],state)
+            assert restored==state
+            assert np.array_equal(b,native(bundle,x,rate,127,[(0,i,v) for _,i,v in events[-6:]])[0])
+            old,converted,_=native(bundle,x,rate,32,[],LEGACY)
+            assert b'legacy-02' in converted and np.array_equal(old,native(bundle,x,rate,32,[],converted)[0])
+            for bad in [LEGACY[:-2],LEGACY.replace(b'35.0',b'nan'),state[:47],state.replace(b'independent-1',b'unknown')]:
+                native(bundle,x,rate,32,[],bad,reject=True)
 
 
 def db_ratio(value, reference):
@@ -139,6 +343,13 @@ def check(bundle):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('bundle', type=Path, help='Path to a VST3 bundle built for this computer')
-    plugin_path = pedalboard_path(parser.parse_args().bundle.resolve())
+    parser.add_argument('--host',type=Path)
+    parser.add_argument('--arch')
+    args=parser.parse_args()
+    HOST=args.host.resolve() if args.host else None
+    ARCH=args.arch
+    plugin_path=args.bundle.resolve() if HOST else pedalboard_path(args.bundle.resolve())
     print(f'Rendering through {plugin_path}', flush=True)
+    check_sung_vowel(plugin_path)
+    check_modern(plugin_path)
     check(plugin_path)

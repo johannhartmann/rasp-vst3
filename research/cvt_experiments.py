@@ -135,23 +135,23 @@ def settings():
         for band in [50,90]:
             for depth in [1,2,4]:
                 specs.append(Settings(f'rasp_{depth}_{band}_'+('grain' if low else 'protected'),'Rasp',
-                    f'Rasp {depth} dB · 15–{band} Hz · '+('mit tiefem Korn' if low else 'H1–H3 geschützt'),
+                    f'Rasp {depth} dB · 15–{band} Hz · '+('with low grain' if low else 'H1–H3 protected'),
                     rasp_db=depth,rasp_band=band,low_grain=low))
-    for model,label in [('third','f₀/3'),('60','60 Hz'),('85','85 Hz'),('follow','50–110 Hz nachgeführt'),('lock','weich gekoppelt')]:
+    for model,label in [('third','f₀/3'),('60','60 Hz'),('85','85 Hz'),('follow','50–110 Hz tracking'),('lock','loosely coupled')]:
         for depth in [.15,.30]:
-            specs.append(Settings(f'growl_{model}_{int(depth*100)}','Growl',f'Growl {label} · Tiefe {depth:.2f}',growl_depth=depth,growl_rate=model))
+            specs.append(Settings(f'growl_{model}_{int(depth*100)}','Growl',f'Growl {label} · depth {depth:.2f}',growl_depth=depth,growl_rate=model))
     for band in [50,90]:
         for depth in [2,4]:
-            specs.append(Settings(f'rasp_{depth}_{band}_adaptive','Rasp · weiche Stimmen',
-                f'Rasp {depth} dB · 15–{band} Hz · tiefe Pegel leicht mitbewegt',rasp_db=depth,rasp_band=band,rasp_target='adaptive'))
+            specs.append(Settings(f'rasp_{depth}_{band}_adaptive','Rasp · soft voices',
+                f'Rasp {depth} dB · 15–{band} Hz · subtle low-band movement',rasp_db=depth,rasp_band=band,rasp_target='adaptive'))
     for depth in [.08,.16]:
-        specs.append(Settings(f'creak_{int(depth*100)}','Creaking',f'Creaking-Akzente · Tiefe {depth:.2f}',creak_depth=depth))
+        specs.append(Settings(f'creak_{int(depth*100)}','Creaking',f'Creaking accents · depth {depth:.2f}',creak_depth=depth))
     for depth in [.12,.24]:
-        specs.append(Settings(f'rattle_{int(depth*100)}','Rattle',f'Rattle-Gruppen · Tiefe {depth:.2f}',rattle_depth=depth))
+        specs.append(Settings(f'rattle_{int(depth*100)}','Rattle',f'Rattle groups · depth {depth:.2f}',rattle_depth=depth))
     for depth in [.15,.30]:
-        specs.append(Settings(f'combo_{int(depth*100)}','Kombination',f'Rasp 2 dB + Growl 85 Hz / {depth:.2f}',rasp_db=2,growl_depth=depth))
+        specs.append(Settings(f'combo_{int(depth*100)}','Combination',f'Rasp 2 dB + Growl 85 Hz / {depth:.2f}',rasp_db=2,growl_depth=depth))
     for attack,release in [(15,100),(30,40),(30,100)]:
-        specs.append(Settings(f'timing_{attack}_{release}','Einsatz',f'Kombination · Aufbau {attack} / Ausklang {release} ms',
+        specs.append(Settings(f'timing_{attack}_{release}','Onset',f'Combination · attack {attack} / release {release} ms',
                               rasp_db=2,growl_depth=.15,attack_ms=attack,release_ms=release))
     return specs
 

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "dsp/Motion.h"
+#include "dsp/Correlation.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -38,9 +40,14 @@ class RaspDSP {
     Ring<1024> speech, emphasis, excitation;
     Ring<1024> pitchAudio;
     Ring<32> difference;
+    int wetHistory=0;
     std::array<float, order> targetK{}, k{}, analysisMemory{};
     std::array<float, order + 1> synthesisMemory{};
     std::array<float, 384> pitchScore{};
+    // Scratch for the lag-parallel pitch search. Every used element is
+    // overwritten per analysis hop. No wraparound or allocation in the scan.
+    std::array<float, 1024> pitchSnapshot{};
+    std::array<float, 384> pitchCross{}, pitchEnergy{};
     std::array<float, 480> lpcFrame{}, window{};
     std::vector<float> downFilter;
     std::vector<std::array<float, 2 * halfFilter + 1>> upFilter;
@@ -105,7 +112,7 @@ class RaspDSP {
         nextClosure.level = scatter * (0.56f * signedVariation(grainState) - 0.34f * irregular);
         nextClosure.pressure = 0.13f + burst * (0.73f + 0.23f * signedVariation(grainState));
     }
-    void analysePitch() noexcept {
+    void analysePitch(bool modern) noexcept {
         // Normalized correlation uses equal-length windows at all lags.
         float energy = 0;
         for (int j = 0; j < compareLength; ++j) {
@@ -113,10 +120,19 @@ class RaspDSP {
             energy += x * x;
         }
         if (energy < compareLength * 1.e-9f) { tracking = 0; return; }
+        if (modern) {
+            const int last=(compareLength-1)*pitchStride+maxLag+1;
+            for (int i=0;i<=last;++i) pitchSnapshot[i]=pitchAudio.at(i);
+            rasp::pitchSums(pitchSnapshot.data(),compareLength,pitchStride,minLag-1,maxLag+1,
+                            pitchCross.data(),pitchEnergy.data());
+        }
         float strongest = 0;
         for (int lag = minLag - 1; lag <= maxLag + 1; ++lag) {
             float cross = 0, referenceEnergy = 0;
-            for (int j = 0; j < compareLength; ++j) {
+            if (modern) {
+                cross=pitchCross[lag];
+                referenceEnergy=pitchEnergy[lag];
+            } else for (int j = 0; j < compareLength; ++j) {
                 const float y = pitchAudio.at(j * pitchStride + lag);
                 cross += pitchAudio.at(j * pitchStride) * y;
                 referenceEnergy += y * y;
@@ -181,7 +197,7 @@ class RaspDSP {
         }
     }
 
-    void advanceCycle(float source) noexcept {
+    void advanceCycle(float source, bool legacy) noexcept {
         // Nudge the oscillator toward a strong local residual peak once per
         // cycle. An octave error or ambiguous closure can still unlock it.
         if (cycle > 0.75f || (cycle < 0.25f && !evaluatedPeak)) {
@@ -199,8 +215,9 @@ class RaspDSP {
         if (cycle >= 1.f) {
             cycle -= 1.f;
             odd = !odd;
-            cycleInThree = (cycleInThree + 1) % 3;
             evaluatedPeak = false;
+            if (!legacy) return;
+            cycleInThree = (cycleInThree + 1) % 3;
             lastVariation = oldVariation;
             oldVariation = variation;
             variation = signedVariation(randomState);
@@ -260,7 +277,8 @@ class RaspDSP {
         return amplitude * warped - source + 1.15f * drive * secondary;
     }
 
-    float transform(float sample) noexcept {
+    rasp::Motion motion;
+    float transform(float sample, const rasp::Values* controls) noexcept {
         speech.push(sample);
         const float pre = sample - 0.78f * previousInput;
         previousInput = sample;
@@ -271,7 +289,7 @@ class RaspDSP {
         if (filled < 1024) ++filled;
         if (++hopClock >= hop) {
             hopClock = 0;
-            if (filled >= maxLag + compareLength * pitchStride + 2) analysePitch();
+            if (filled >= maxLag + compareLength * pitchStride + 2) analysePitch(controls!=nullptr);
             analyseEnvelope();
         }
         period += periodSlew * (targetPeriod - period);
@@ -285,7 +303,7 @@ class RaspDSP {
         }
         excitation.push(forward);
         const float source = excitation.at(baseDelay);
-        advanceCycle(source);
+        advanceCycle(source,controls==nullptr);
 
         const float original = speech.at(baseDelay);
         const float reference = speech.interpolate(baseDelay + period);
@@ -300,6 +318,9 @@ class RaspDSP {
         const float wanted = tracking * localConfidence * onset * level;
         gate += (wanted < gate ? gateRelease : gateAttack) * (wanted - gate);
 
+        if (controls)
+            return motion.run(*controls,gate,period,cycle,odd,fastPower,slowPower,
+                              speech,excitation,baseDelay,k);
         residualPower += residualSlew * (source * source - residualPower);
         // Full-band dry and the confidence gate are shared, but the two
         // excitation models have independent control and random sequences.
@@ -324,6 +345,7 @@ public:
         const float fs = static_cast<float>(std::clamp(sampleRate, 8000.0, 384000.0));
         stride = std::max(1, static_cast<int>(std::round(fs / 12000.f)));
         rate = fs / stride;
+        motion.prepare(rate);
         hop = static_cast<int>(std::round(0.006f * rate));
         frameLength = std::clamp(static_cast<int>(std::round(0.024f * rate)), 80, 480);
         compareLength = static_cast<int>(std::round(0.024f * rate / pitchStride));
@@ -363,6 +385,8 @@ public:
     }
 
     void reset() noexcept {
+        motion.reset();
+        wetHistory=0;
         fullInput = {}; speech = {}; emphasis = {}; excitation = {};
         pitchAudio = {}; difference = {};
         targetK.fill(0); k.fill(0); analysisMemory.fill(0); synthesisMemory.fill(0);
@@ -382,11 +406,17 @@ public:
 
     int latencySamples() const noexcept { return delay; }
 
-    float process(float input, float amount) noexcept {
+    float drySample() const noexcept { return fullInput.at(delay); }
+    const rasp::Motion& meters() const noexcept { return motion; }
+
+    float process(float input, const rasp::Values& controls) noexcept {
+        return process(std::isfinite(input) ? std::clamp(input,-64.f,64.f) : 0.f, 1, &controls);
+    }
+    float process(float input, float amount, const rasp::Values* controls = nullptr) noexcept {
         amount = clamp01(amount);
         if (input != 0.f) zeroCount = 0;
         else if (zeroCount >= sleepAfter) {
-            control += controlSlew * (amount - control);
+            if (!controls) control += controlSlew * (amount - control);
             if (amount == 0.f && control < 1.e-7f) control = 0.f;
             return 0.f;
         } else if (++zeroCount == sleepAfter) {
@@ -398,20 +428,26 @@ public:
             zeroCount = sleepAfter;
         }
         fullInput.push(input);
-        control += controlSlew * (amount - control);
+        if (!controls) control += controlSlew * (amount - control);
         if (amount == 0 && control < 1.e-7f) control = 0;
         if (phaseInStride == 0) {
             float low = 0;
             for (int j = 0; j < static_cast<int>(downFilter.size()); ++j)
                 low += downFilter[j] * fullInput.at(j);
-            difference.push(transform(low));
+            const float delta=transform(low,controls);
+            difference.push(delta);
+            if (delta!=0) wetHistory=2*halfFilter+1;
+            else if (wetHistory) --wetHistory;
         }
         float wet = 0;
-        if (control > 0) {
+        if (wetHistory && (controls || control > 0)) {
             const auto& taps = upFilter[phaseInStride];
             for (int j = 0; j <= 2 * halfFilter; ++j) wet += taps[j] * difference.at(j);
         }
         if (++phaseInStride == stride) phaseInStride = 0;
-        return fullInput.at(delay) + control * wet;
+        // Avoid arithmetic on the dry sample when the new effect is off.
+        // This also preserves tiny floats with flush-to-zero active.
+        if (controls && wet==0.f) return fullInput.at(delay);
+        return fullInput.at(delay) + (controls ? wet : control * wet);
     }
 };

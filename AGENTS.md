@@ -1,8 +1,8 @@
-# Mit Rasp arbeiten
+# Working on Rasp
 
-Lies zuerst [concept.md](concept.md) für das Klangziel, die Messwerte und die offenen Arbeiten. Die [README](README.md) enthält die nativen Build-Befehle.
+Read [concept.md](concept.md) first for the sound target, measurements and outstanding work. See the [README](README.md) for native build commands.
 
-- macOS ARM64, Windows x64 und Windows ARM64 sind gleichrangige Ziele. Prüfe bei Architekturänderungen den tatsächlichen Mach-O- bzw. PE-Modultyp, den VST3-Bundlepfad und das Laden in einem Host derselben Architektur.
-- Für bestehende DAW-Projekte sind Plug-in-ID, Parameteridentität, Bereich von 0 bis 100 %, Startwert 35 % und Mono-Busbelegung relevant. Der Host muss die tatsächliche Latenz erfahren.
-- Allokationen und Vorberechnungen gehören in `prepare`. Der Audiopfad in `run` und `process` braucht eine begrenzte Laufzeit und bleibt frei von I/O und Sperren.
-- Bei DSP-Änderungen den nativen CTest und die Signaltests durch das gebaute VST3 ausführen, soweit ein passender Host verfügbar ist. Im oberen Reglerbereich sowohl die Melodietonhöhe als auch die zweite Pulsation prüfen. Ein bestandener Spektraltest belegt die Kopplung. Für Natürlichkeit zählt der pegelangepasste Hörvergleich.
+- Treat macOS ARM64, Windows x64 and Windows ARM64 as equal targets. For architecture changes check the actual Mach-O or PE module type, VST3 bundle path and loading in a matching native host.
+- Preserve the plug-in ID, parameter identity, 0 to 100% range, 35% default and mono bus layout for existing sessions. Report the actual latency to the host.
+- Allocate and precompute in `prepare`. Keep `run` and `process` bounded and free of locks and I/O.
+- For DSP changes run native CTest and the signal tests through the built VST3 wherever a matching host is available. At high settings check both the melodic pitch and secondary pulsation. Spectral tests establish coupling. Judge naturalness by listening at matched levels.

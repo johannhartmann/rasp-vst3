@@ -1,96 +1,96 @@
-# Zweite Hörserie – Rasp und melodischer Growl
+# Second listening series – Rasp and melodic Growl
 
-[30 Sekunden vorher und nachher](../build/vocal-motion/Vorher-Nachher.wav) ·
-[Hörseite mit allen Fassungen](../build/vocal-motion/index.html) ·
-[Reglerverläufe](../build/vocal-motion/akzente.json)
+[30 seconds before and after](../build/vocal-motion/Before-After.wav) ·
+[Listening page with all frames](../build/vocal-motion/index.html) ·
+[Controller courses](../build/vocal-motion/accents.json)
 
-**Meine Wahl als Assistent sind die gezielt gesetzten Akzente.** Am besten
-gelingt mir die hohe Schlussnote. Der Ton bleibt anfangs frei, bekommt im
-offenen Vokal erst ein tieferes Rollen und dann eine hellere, körnige Kante.
-Die Linie bleibt bis in den Ausklang verständlich. Bei der durchgängigen
-Mischung trägt fast jede Silbe dieselbe Färbung. Das klingt für mich weniger
-wie eine gesungene Entscheidung.
+**My choice as an assistant is the targeted accents.** Best
+I succeeded in finishing the high note. The tone remains free at first, gets in
+Open vowel first a deeper roll and then a brighter, grainy edge.
+The line remains comprehensible to the end. In the case of continuous
+Almost every syllable carries the same coloration. That sounds less to me.
+Like a sung decision.
 
-| Beginn Original / bearbeitet | Stelle und Höreindruck |
+| Start original / edited | Position and auditory impression |
 |---|---|
-| 0 / 5 s | EMVD 3 High ab 9,65 s. Das Rollen setzt in der langen Note ein, die Stimme löst sich am Ende wieder daraus. Für mich die beste Annäherung an den Wechsel in den CVT-Growls. |
-| 10 / 15 s | EMVD 11 Mid ab 0,05 s. Erst eine körnige Kante, dann ein tieferer Akzent auf der zweiten gehaltenen Silbe. Die zweite Stelle klingt bei voller Growl-Dosierung für mich noch etwas summend. |
-| 20 / 25 s | EMVD 20 Mid ab 0,05 s. Kurze Schärfe am Ende der ersten Zeile, deutlich weniger Eingriff auf den schnellen Silben. |
+| 0 / 5 s | EMVD 3 High from 9.65 s. The rolling begins in the long note, the voice detaches itself in the end again. For me, the best approach to the change in the CVT growls. |
+| 10 / 15 s | EMVD 11 Mid from 0.05 s. First a grainy edge, then a deeper accent on the second held syllable. The second place sounds a bit buzzing for me with a full Growl dosage. |
+| 20 / 25 s | EMVD 20 Mid from 0.05 s. Short sharpness at the end of the first line, significantly less intervention on the fast syllables. |
 
-Die 4,5-s-Ausschnitte übernehmen den konstanten Gain der vollständigen
-Aufnahmen. Jeder endet mit einer kurzen Blende und einer halben Sekunde Pause.
-Alle sechs Akzentfassungen verwenden von Hand gewählte Zeitfenster und zwei
-unabhängige Regler. Die Dateien `blend.wav` zeigen die automatische Steuerung
-bei konstanten Reglerwerten von 0,61 Rasp und 0,48 Growl. Das sind lineare
-Faktoren des Forschungsmodells, keine Prozentwerte des VST3.
+The 4.5 s cutouts take over the constant gain of the complete
+Recordings. Each ends with a short aperture and a half-second rest.
+All six accent frames use manually chosen time windows and two
+independent controls. The files `blend.wav` Show the automatic control
+with constant control values of 0,61 Rasp and 0,48 Growl. These are linear
+Factors of the research model, no percentages of the VST3.
 
-## Was die Iterationen geändert haben
+## What the Iterations Changed
 
-1. Direktes Modulieren des Vokals machte den Effekt hörbar, erzeugte am Ah ein Brummen.
-2. Verschiebung und Modulation des LPC-Residuums banden die Rauigkeit enger an die Formanten. Große Zeitverschiebungen klangen hohl.
-3. Kleinere Verschiebungen und eine Gewichtung nach lokaler Vokalstärke halfen der leisen Stimme.
-4. Kürzere unregelmäßige Bewegungen ergaben eine hellere Körnung. Rattle setzte teils zufällig mitten im Wort ein.
-5. Aufbau im Inneren stimmhafter Regionen ließ den Anfang frei. Einzelne Impulse hatten zu hohe Spitzen.
-6. Ein geglättetes Pegellimit nur auf dem Effektanteil kontrollierte diese Spitzen. Creaking zog einige lange Vokale noch zu oft in die Unteroktave.
-7. Weniger Halbraster beim Rasp, variableres Rollen, Creaking an den Rändern und zeitlich begrenzte Rattle-Gruppen trennten die Klänge deutlicher.
-8. Manuell gezeichnete Akzente auf allen sechs Stimmen. Das Timing macht für meinen Eindruck den größten musikalischen Unterschied.
+1. Direct modulation of the vowel made the effect audible, produced a humming at the Ah.
+2. Shifting and modulation of the LPC residual linked roughness more closely to the formants. Large time shifts sounded hollow.
+3. Smaller shifts and a weighting for local vowel strength helped the quiet voice.
+4. Shorter irregular movements resulted in a brighter grain. Rattle used partly by chance in the middle of the word.
+5. Construction within voiceful regions left the beginning free. Individual impulses had too high peaks.
+6. A smoothed level limit only on the effect portion controlled these peaks. Creaking drew some long vowels too often in the suboctave.
+7. Fewer half-grids on the Rasp, more variable roles, creaking on the edges and time-limited rattle groups separated the sounds more clearly.
+8. Manually drawn accents on all six voices. The timing makes the biggest musical difference for me.
 
-Für die endgültige Variante habe ich beim verdeckten Hören zuerst die
-Positionen von Original, Rasp und Growl notiert. Je vier Ausschnitte in
-zufälliger Reihenfolge, die Kombination war die vierte Möglichkeit.
+For the final variant, I have the concealed hearing first
+Positions noted by Original, Rasp and Growl. Each of four sections in
+random order, the combination was the fourth possibility.
 
-| Stimme | Tatsächliche Reihenfolge | Geschätzt Original / Rasp / Growl |
+| Voice | Actual order | Estimated Original / Rasp / Growl |
 |---|---|---|
-| Mid 11 | Growl, Original, Rasp, Mischung | 2 / 3 / 1 |
-| Mid 20 | Original, Rasp, Growl, Mischung | 1 / 2 / 3 |
-| High | Original, Growl, Rasp, Mischung | 1 / 3 / 2 |
-| Weich | Original, Growl, Rasp, Mischung | 1 / 4 / 2 |
-| Ah | Mischung, Growl, Rasp, Original | 4 / 3 / 2 |
+| Mid-11 | Growl, Original, Rasp, Mixture | 2 / 3 / 1 |
+| Mid 20 | Original, Rasp, Growl, Mixture | 1 / 2 / 3 |
+| High | Original, Growl, Rasp, Mixture | 1 / 3 / 2 |
+| Smooth | Original, Growl, Rasp, Mixture | 1 / 4 / 2 |
+| Ah | Mixture, Growl, Rasp, Original | 4 / 3 / 2 |
 
-Die fünf Originale habe ich erkannt. Bei der weichen Stimme verwechselte
-ich Rasp und Mischung. Ein Durchgang mit bekannten Ausschnitten ist kein
-unabhängiger Hörtest. Die tiefe EMVD-Phrase ist mir schon trocken zu
-sprechnah und rau für einen primären Melodievergleich. Am gehaltenen Ah
-klingt der Growl noch regelmäßiger als beim gesungenen CVT-Beispiel. Creaking
-und Rattle bleiben experimentelle Akzente. Die Rattle-Schläge sind für
-mich noch weniger variabel als in den kräftigeren CVT-Passagen.
+I recognized the five originals. The soft voice was confused
+I rasp and mixture. A passage with known sections is not
+independent listening test. The deep EMVD phrase is already dry for me
+Speaking close and rough for a primary melody comparison. On held Ah
+The Growl sounds even more regular than the sung CVT example. Creaking
+Rattle remains an experimental accent. The rattle strokes are for
+I am even less variable than in the stronger CVT passages.
 
-## Signalkette und Prüfung
+## Signal chain and test
 
-Der Originalpfad bleibt erhalten. Das Modell verschiebt und gewichtet die
-Anregung der Stimme nach inverser Filterung. Die lokalen LPC-Filter stellen
-die Resonanzen wieder her. Ein heller Anteil aus derselben Stimme und die
-bearbeitete Anregung werden dosiert zugemischt. Die Regler steuern getrennte
-Differenzsignale. Zufallsverläufe mit festem Startwert verändern nur die
-Steuerung. Es wird kein CVT-Audio in den Gesang gemischt.
+The original path is preserved. The model shifts and weights the
+Excitation of the voice after inverse filtering. The local LPC filters
+The resonances again. A bright part of the same voice and the
+processed excitation are admixed in metered form. The controls control separate
+Difference signals. Random curves with a fixed starting value only change the
+Control. No CVT audio is mixed into the vocals.
 
-Alle 36 Einzelfassungen und sechs Akzentfassungen wurden auf −26 LUFS
-angeglichen und nach PCM24-Export erneut gemessen. Die frühere Serie lag bei
-−23 LUFS. Für einen direkten Vergleich der Serien die ältere um 3 dB absenken.
-Gehört wurden die vollständigen Stimmen über 16-kHz-Monokopien, die Exporte
-liegen in 48 kHz mono vor. Der Bereich oberhalb 8 kHz ist klanglich ungeprüft.
+All 36 individual versions and six accent versions were displayed on −26 LUFS.
+adjusted and re-measured according to PCM24 export. The previous series was
+−23 LUFS. For a direct comparison of the series lower the older one by 3 dB.
+Heard the full voices about 16 kHz monocopies, exports
+are present in 48 kHz mono. The range above 8 kHz is soundlessly unchecked.
 
-[Messungen und Prüfsummen](../build/vocal-motion/manifest.json) ·
-[Erste drei Teiltöne](../build/vocal-motion/partials.json).
-Auf der automatischen Mischung stimmt der Tracker in rund 94–98 % der
-zuverlässigen Eingangsfenster innerhalb 50 Cent überein. Bei Creaking
-unterschreitet die Übereinstimmung auf der weichen Stimme 61 %. Die zusätzliche
-Prüfung misst die Energie am trockenen Grundton und seinen nächsten beiden
-Vielfachen in 50-ms-Fenstern, gewichtet mit einem Hann-Fenster. Nur zuverlässige
-Fenster oberhalb 1 % der maximalen trockenen Dreiteiltonenergie zählen.
-Bei der Mischung sinkt die Summe im Median je Stimme um rund 0,4–1,2 dB.
-Die Messungen beziehen sich auf die festen Einstellungen. Sie entscheiden
-weder über die wahrgenommene Note noch über Natürlichkeit.
+[Measurements and checksums](../build/vocal-motion/manifest.json) ·
+[First three partials](../build/vocal-motion/partials.json).
+On the automatic mix, the tracker agrees in about 94-98% of the
+Reliable entrance window within 50 cents. In the case of Creaking
+The agreement on the soft voice falls below 61%. The additional
+Test measures the energy at the dry root and its next two
+Multiples in 50 ms windows, weighted with a Hann window. Only reliable
+Count windows above 1% of the maximum dry three-part clay energy.
+When mixing, the median sum per voice decreases by around 0.4-1.2 dB.
+The measurements refer to the fixed settings. They decide
+Neither the perceived note nor the naturalness.
 
-Der Renderer prüft zusätzlich Stille, ungerade Samplezahl, Nullstellung,
-Reproduzierbarkeit, unveränderte abgewiesene Bereiche, unabhängige
-Summierung, einen neutralen LPC-Durchlauf und die Quellprüfsummen. Das
-Verfahren braucht künftige Samples. Der Echtzeitpfad ist unverändert.
-Es gab keinen nativen Build oder VST3-Hosttest.
+The renderer additionally checks silence, odd sample number, zero position,
+Reproducibility, unchanged rejected areas, independent
+Summation, a neutral LPC run and the source checksums. The
+Procedure needs future samples. The real-time path is unchanged.
+There was no native build or VST3 host test.
 
-## Reproduktion
+## Reproduction
 
-Mit den lokalen Quellen und der bestehenden Forschungsumgebung vom Projektstamm aus ausführen.
+Using local sources and the existing research environment from the project strain.
 
 ```powershell
 .venv-research\Scripts\python.exe research\render_vocal_motion.py
@@ -98,15 +98,15 @@ Mit den lokalen Quellen und der bestehenden Forschungsumgebung vom Projektstamm 
 .venv-research\Scripts\python.exe research\motion_comparison.py
 ```
 
-[Modell](vocal_motion.py) · [Render und Tests](render_vocal_motion.py) ·
-[Akzentautomation](motion_accents.py) · [Teiltontest](check_motion.py) ·
-[Hörseite](motion_comparison.py)
+[Model](vocal_motion.py) · [Render and tests](render_vocal_motion.py) ·
+[Accent automation](motion_accents.py) · [Partial pitch test](check_motion.py) ·
+[Listening page](motion_comparison.py)
 
-Quellen sind der Projektvokal von hy96 und die weiche Aufnahme von buggly
-(beide CC0, [Quellenliste](references/README.md)), dazu die bereitgestellten
-ClearVoice-Aufnahmen von Singer 2 Low, 3 High, 11 Mid und 20 Mid aus
-[EMVD 1.0](references/EMVD_ANALYSIS.md) von Modan Tailleur, Julien Pinquier,
-Laurent Millot, Corsin Vogel und Mathieu Lagrange, DOI 10.5281/zenodo.8406322,
-[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Bearbeitungen
-umfassen die hier beschriebenen Effekte, Lautheitsanpassung und Ausschnitte.
-Die [CVT-Aufnahmen](references/cvt/README.md) dienen ausschließlich als Hörreferenzen.
+Sources are the project vowel of hy96 and the soft recording of buggly
+(both CC0), [Source list](references/README.md)), to which the provided
+ClearVoice recordings of Singer 2 Low, 3 High, 11 Mid and 20 Mid
+[EMVD 1.0](references/EMVD_ANALYSIS.md) by Modan Tailleur, Julien Pinquier,
+Laurent Millot, Corsin Vogel and Mathieu Lagrange, DOI 10.5281/zenodo.8406322,
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Processing
+comprise the effects described here, loudness adjustment and cutouts.
+The [CVT recordings](references/cvt/README.md) They are used exclusively as listening references.

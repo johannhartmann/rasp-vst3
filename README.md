@@ -1,65 +1,66 @@
 # Rasp VST3
 
-Rasp ist ein Mono-Insert für Gesang. Ein Regler reicht vom trockenen Original über körnige Rauigkeit bis zum kräftigen Growl mit hörbarer zweiter Pulsation. Der Startwert beträgt 35 %. Die Zielplattformen sind macOS auf Apple Silicon, Windows x64 und Windows ARM64.
+Rasp adds grain and a lower rolling texture to a dry, monophonic vocal. Look for **Rasp** by **Rasp Audio** in your host. The faceplate reads **Throat Riot**.
 
-**[Technisches Konzept](concept.md)** · **[0.1.0 und 0.2.0 bei gleichem Pegel anhören](examples/Rasp-0.1-vs-0.2.wav)** · **[Native Builds und Tests](../../actions/workflows/build.yml)**
+![Throat Riot controls](plugin/rasp.jpeg)
 
-Version 0.2.0 korrigiert die Mittelstellung. In 0.1.0 entstand bereits bei 35 % ein regelmäßiges Stark-schwach-Muster, das als tiefere Pulsation hörbar war. Die aktualisierte Mitte variiert einzelne Anregungspulse unregelmäßig. Der obere Bereich führt in den tonhöhengekoppelten Growl. Auf einer trockenen Monospur mit 35 % beginnen, an einer gehaltenen Silbe auf 50 % erhöhen, dann das Ende der Skala separat hören. Beim Update verändert sich der Klang vorhandener Automationsfahrten. Plug-in- und Parameter-ID bleiben kompatibel.
+## Windows
 
-## Aktueller Forschungsstand
+Cubase 16 lists Rasp under **Distortion → Mono → Rasp**.
 
-Der pegelgleiche Vollklangvergleich und der Python-Renderer dokumentieren die Versuche nach Version 0.2.0. Der vierte Abschnitt des vorherigen Tiefenkorn-Vergleichs ergab die gesuchte raue Kante im isolierten Tiefenbereich. Die beiden neuen Vollklangvarianten warten auf den Hörentscheid. [Hörproben, Reproduktion und Übergabe an Codex](research/README.md)
+<!-- package-info -->
+Local development packages are unsigned. The x64 build runs on Intel and AMD. The combined package also contains ARM64 and Arm64EC modules for testing on Windows 11 Arm.
+<!-- /package-info -->
 
-## Zielplattformen
+Extract the ZIP. With the host closed, copy the **entire** `Rasp.vst3` folder to `%LOCALAPPDATA%\Programs\Common\VST3\` or install system-wide under `C:\Program Files\Common Files\VST3\`. Keep one copy in the search paths. Restart or rescan in Cubase and add Rasp as an insert on a mono audio track.
 
-| Ziel | CMake-Architektur | Modul im Bundle `Rasp.vst3/Contents/` | CI-Artefakt |
-| --- | --- | --- | --- |
-| macOS auf Apple Silicon | `arm64` | `MacOS/Rasp` | `Rasp-macOS-arm64.zip` |
-| Windows x64 | `x64` | `x86_64-win/Rasp.vst3` | `Rasp-Windows-x64.zip` |
-| Windows ARM64 | `ARM64` | `arm64-win/Rasp.vst3` | `Rasp-Windows-arm64.zip` |
+For updates, close all hosts and back up the old bundle outside the search paths. From the extracted ZIP, run `./scripts/install.ps1 -Bundle ./Rasp.vst3`. Add `-Update` to back up the old version under `%LOCALAPPDATA%\Rasp\Backups`. To uninstall, close the host and move the bundle out of the scan path. To roll back, restore the previous bundle and open a backup of your original project.
 
-Jede Zeile baut denselben C++17-DSP und hat dieselbe Plug-in-ID. Unter Windows auf ARM bestimmt die Architektur der DAW, welches Bundle sie laden kann. Die macOS-Entwicklungsbuilds sind ad hoc signiert. Die Prüfergebnisse eines bestimmten Commits stehen im verlinkten Workflow. Die Versionen der Hörbeispiele sind im Beispielverzeichnis gekennzeichnet.
+See WINDOWS.md for hardware results. Start with at least 128 samples at 48 kHz on the test PC. In a previous 128-sample run the plug-in met its deadline but one host callback ran late. Two 64-sample runs gave different results. Native Windows Arm and macOS release testing is still pending.
 
-## Lokal bauen und testen
+## Controls
 
-Erforderlich sind Git, CMake ab 3.20 und ein C++17-Compiler. Beim ersten Konfigurieren lädt CMake die festgeschriebene DPF-Revision. Die folgenden Befehle im Wurzelverzeichnis des Checkouts ausführen.
+| Control | Default | Effect |
+|---|---:|---|
+| Rasp | 35% | Irregular grain on the vowel |
+| Growl | 0% | A lower roll inside the sung note |
+| Auto | 0% | Favors Growl early and Rasp later, within the selected amounts |
+| Creaking | 0% | Short accents on attacks, pitch changes and releases |
+| Rattle | 0% | Groups of pulses on sustained vowels |
+| Rattle Character | Melodic | Bold emphasizes the pulses |
 
-### macOS auf Apple Silicon
+Drag vertically and hold Shift for fine adjustment. Double-click to reset. With keyboard focus, press Tab to move, use the arrows or type a percentage and press Enter. Some hosts reserve keyboard shortcuts. Drag the bottom-right handle to resize the editor at a fixed 16∶9 ratio.
 
-Mit Xcode Command Line Tools und Ninja:
+IN shows the mono input. The outer arcs show active modulation. Watch output levels in the host when combining strong settings. Set all four textures to zero for the latency-aligned dry signal, or use host bypass.
 
-```sh
-cmake -S . -B build-mac -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-cmake --build build-mac --parallel
-ctest --test-dir build-mac --output-on-failure
-codesign --verify --strict --verbose=2 build-mac/bin/Rasp.vst3
-```
+Browse presets with the arrows. SAVE creates a numbered file in `%APPDATA%\Rasp\Presets` or `~/Library/Application Support/Rasp/Presets`. Projects store parameter values independently of these files.
 
-Zum Ausprobieren das gesamte Bundle `build-mac/bin/Rasp.vst3` nach `~/Library/Audio/Plug-Ins/VST3/` kopieren. Cubase nativ starten und Rasp auf einer trockenen Mono-Gesangsspur vor Hall und Delay einsetzen.
+**Legacy projects** reopen in Rasp 0.2 mode, which blends Rasp into Growl above 65%. Stop playback and save a copy before switching. Switching changes the response to automation and resets the additional controls.
 
-### Windows x64 und Windows ARM64
+## Build from source
 
-Mit Visual Studio 2022 oder neuer, dem Workload **Desktopentwicklung mit C++** und den MSVC-Buildtools für die jeweilige Zielarchitektur. Auf dem Zielsystem in PowerShell ausführen. Für native Windows-ARM64-Builds die ARM64-Variante des Validators und des Hosts verwenden.
+Use Git, C++17 and CMake 3.25 or newer. Windows requires Visual Studio with Desktop C++ and the matching SDK. CMake fetches pinned DPF and Pugl sources. Windows packaging and PE tests also need `python -m pip install pefile==2024.8.26`.
 
 ```powershell
-# Windows x64
-cmake -S . -B build-x64 -A x64
-cmake --build build-x64 --config Release --parallel
-ctest --test-dir build-x64 -C Release --output-on-failure
-
-# Windows ARM64
-cmake -S . -B build-arm64 -A ARM64
-cmake --build build-arm64 --config Release --parallel
-ctest --test-dir build-arm64 -C Release --output-on-failure
+cmake -S . -B build/win -G "Visual Studio 17 2022" -A x64
+cmake --build build/win --config Release --target Rasp-vst3 rasp-modern rasp-dsp-check
+ctest --test-dir build/win -C Release --output-on-failure
+./scripts/install.ps1
 ```
 
-Das gesamte `bin/Rasp.vst3` aus dem jeweiligen Buildverzeichnis nach `C:\Program Files\Common Files\VST3\` kopieren. Beide ZIPs enthalten einen Ordner gleichen Namens. Für einen lokalen Hörtest das zur Hostarchitektur passende Bundle installieren.
+The Windows bundle is `build/win/bin/Rasp.vst3`. Use separate build directories with `-A ARM64` and `-A ARM64EC`. The PE check examines hybrid metadata. For macOS, install Xcode and Ninja.
 
-## Einstieg für Codex
+```sh
+cmake -S . -B build/mac -G Ninja -DCMAKE_BUILD_TYPE=Release '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+cmake --build build/mac --target Rasp-vst3 rasp-modern rasp-dsp-check
+ctest --test-dir build/mac --output-on-failure
+lipo build/mac/bin/Rasp.vst3/Contents/MacOS/Rasp -archs
+```
 
-- [src/RaspDSP.h](src/RaspDSP.h) enthält Periodenschätzung, inverse Filterung, Pulsmodell, Resynthese und die Berechnung der Audiolatenz.
-- [src/RaspPlugin.cpp](src/RaspPlugin.cpp) verbindet den DSP mit dem Mono-Audiobus, dem Host-Parameter und dem Latenzausgleich.
-- [tests/smoke.cpp](tests/smoke.cpp) prüft den DSP ohne Host. [tests/check_vst.py](tests/check_vst.py) rendert Testsignale durch das gebaute Plug-in. Der [Workflow](.github/workflows/build.yml) enthält die nativen Validator-Aufrufe.
-- [concept.md](concept.md) enthält den aktuellen Signalweg, die Grenzen der festen Dreierkopplung, messbare Akzeptanzkriterien und den Arbeitsauftrag für die nächste Iteration.
+## Verification and release
 
-Für die nächste Klangiteration ist eine gepaarte Aufnahme besonders aussagekräftig. Dieselbe Person singt dieselbe Soul-Phrase einmal clean und einmal mit der gewünschten natürlichen Körnung. Der lautheitsangepasste Vergleich soll zeigen, an welcher Silbe die zweite Pulsation zur Stimme gehört und wo sie als eigenständige tiefere Note hervortritt.
+See the [contributor guide](CONTRIBUTING.md), [release process](RELEASE.md), [Windows test history](WINDOWS.md), [CI workflow](.github/workflows/build.yml), [implementation plan](concept.md), [research](research/PHRASE_MOTION.md) and [changelog](CHANGELOG.md).
+
+## License
+
+The project code and [artwork](plugin/rasp.jpeg) are [MIT licensed](LICENSE), copyright (c) Johann Hartmann. [DPF, travesty, DGL, Pugl, NanoVG and fonts](plugin/NOTICES.txt) retain their own licenses. The Steinberg SDK host is for testing only. See the terms for [examples](examples/README.md) and [reference recordings](research/references/README.md). Never ship CVT, EMVD, user recordings or derived listening files in a binary package.

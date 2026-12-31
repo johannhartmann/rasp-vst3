@@ -1,125 +1,206 @@
-name: Build and test VST3
-on: [push, pull_request, workflow_dispatch]
-
+name: Build and verify Rasp
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 
 jobs:
-  native:
-    name: ${{ matrix.platform }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+  build:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: macOS-arm64
-            runner: macos-15
-            python_arch: arm64
-          - platform: Windows-x64
-            runner: windows-2022
-            vs_arch: x64
-            pe_machine: '8664'
-            bundle_arch: x86_64
-            python_arch: x64
-          - platform: Windows-arm64
-            runner: windows-11-arm
-            vs_arch: ARM64
-            pe_machine: 'AA64'
-            bundle_arch: arm64
+          - {runner: windows-2022, arch: x86_64, vs: x64, python: x64, pedal: true}
+          - {runner: windows-11-arm, arch: arm64, vs: ARM64, python: arm64}
+          - {runner: windows-11-arm, arch: arm64ec, vs: ARM64EC, python: arm64}
+          - {runner: macos-15, arch: arm64, python: arm64, pedal: true}
+          - {runner: macos-15-intel, arch: x86_64, python: x64, pedal: true}
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
+      VS_ARCH: ${{ matrix.vs }}
     steps:
-      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
         with:
           persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: '3.13'
+          architecture: ${{ matrix.python }}
+      - if: runner.os == 'Windows'
+        run: python -m pip install pefile==2024.8.26
+      - run: git rev-parse HEAD
+      - run: cmake --version
+      - if: runner.os == 'Windows'
+        run: |
+          cmake -S . -B build -A $env:VS_ARCH
+      - if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = "$ARCH"
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release '-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64' -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
+      - run: cmake --build build --config Release --parallel 3 --target Rasp-vst3 rasp-dsp-check rasp-modern
+      - run: python scripts/check_resources.py build/bin/Rasp.vst3
+      - if: runner.os == 'Windows' && matrix.arch == 'x86_64'
+        run: python tests/check_package.py build/bin/Rasp.vst3
+      - if: runner.os == 'Windows' && matrix.arch == 'x86_64'
+        name: Isolated installer test with a mock legacy bundle
+        run: |
+          $old = 'build/fixture/Rasp.vst3'
+          New-Item -ItemType Directory -Path "$old/Contents/x86_64-win","$old/Contents/Resources"
+          Set-Content -LiteralPath "$old/Contents/x86_64-win/Rasp.vst3" -Value 'installer test only'
+          Copy-Item -LiteralPath plugin/DPF-LICENSE.txt -Destination "$old/Contents/Resources/"
+          ./tests/install.ps1 -Bundle build/bin/Rasp.vst3 -Previous $old
+      - run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
+      - working-directory: build/bin
+        run: cmake -E tar cf "Rasp-${{ runner.os }}-${{ matrix.arch }}.zip" --format=zip Rasp.vst3
+      - working-directory: build/bin
+        run: cmake -E sha256sum "Rasp-${{ runner.os }}-${{ matrix.arch }}.zip"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          path: build/bin/Rasp-*.zip
+          name: Rasp-${{ runner.os }}-${{ matrix.arch }}
+          if-no-files-found: error
 
-      - name: Fetch Steinberg validator 3.8.1 sources
-        uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0 # v6.0.3
+  windows:
+    needs: build
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: '3.13'
+      - run: python -m pip install pefile==2024.8.26
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: Rasp-Windows-*
+          merge-multiple: true
+          path: inputs
+      - name: Assemble and verify all three Windows modules
+        run: |
+          python tests/test_signing.py
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          foreach ($kind in 'x86_64','arm64','arm64ec') {
+            Expand-Archive -LiteralPath "inputs/Rasp-Windows-$kind.zip" -DestinationPath "inputs/$kind"
+          }
+          $paths = @('inputs/x86_64/Rasp.vst3','--arm64','inputs/arm64/Rasp.vst3','--arm64ec','inputs/arm64ec/Rasp.vst3')
+          python scripts/package.py @paths --out combined
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          $zip = (Get-ChildItem combined -Filter '*.zip' -File -ErrorAction Stop).FullName
+          python tests/check_package.py @paths --archive $zip
+          if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          ./tests/signing.ps1 -Bundle combined/Rasp.vst3
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: Rasp-Windows-combined
+          path: |
+            combined/*.zip
+            combined/SHA256SUMS
+          if-no-files-found: error
+
+  native:
+    needs: windows
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-2022, arch: x86_64, vs: x64, python: x64, pedal: true}
+          - {runner: windows-11-arm, arch: arm64, vs: ARM64, python: arm64}
+          - {runner: windows-11-arm, arch: arm64ec, vs: ARM64EC, python: arm64}
+          - {runner: macos-15, arch: arm64, python: arm64, pedal: true}
+          - {runner: macos-15-intel, arch: x86_64, python: x64, pedal: true}
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
+      VS_ARCH: ${{ matrix.vs }}
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
         with:
           repository: steinbergmedia/vst3sdk
           ref: 3cdf9ca5d1f5b1b21e0a86832aa4abe55607bd96
           path: .ci-sdk
           persist-credentials: false
-
-      - name: Get validator dependencies
-        run: git -C .ci-sdk submodule update --init --depth 1 --jobs 4 base cmake pluginterfaces public.sdk
-
-      - name: Configure Apple Silicon builds
-        if: runner.os == 'macOS'
+      - name: Pinned hosting sources and toolchain
         run: |
-          test "$(uname -m)" = arm64
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
-          cmake -S .ci-sdk -B validator-build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF -DSMTG_BUILD_UNIVERSAL_BINARY=OFF
-
-      - name: Configure native Windows builds
+          git rev-parse HEAD
+          cmake --version
+          git -C .ci-sdk submodule update --init --depth 1 --jobs 4 base cmake pluginterfaces public.sdk
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: '3.13'
+          architecture: ${{ matrix.python }}
+      - run: python -m pip install --only-binary=":all:" numpy==2.3.5 scipy==1.17.0
+      - if: runner.os == 'Windows'
+        run: python -m pip install pefile==2024.8.26
+      - if: matrix.pedal
+        run: python -m pip install --only-binary=":all:" pedalboard==0.9.26
+      - if: runner.os == 'Windows'
+        run: |
+          cmake -S tests/host -B host -A $env:VS_ARCH "-DVST3_SDK:PATH=$PWD/.ci-sdk"
+      - if: runner.os == 'macOS'
+        run: |
+          test "$(uname -m)" = "$ARCH"
+          cmake -S tests/host -B host -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="$ARCH" -DVST3_SDK:PATH="$PWD/.ci-sdk"
+      - run: cmake --build host --config Release --parallel 3 --target validator rasp-host
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          VS_ARCH: ${{ matrix.vs_arch }}
-        run: |
-          cmake -S . -B build -A $env:VS_ARCH
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cmake -S .ci-sdk -B validator-build -A $env:VS_ARCH -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF
-
-      - name: Build plug-in and DSP tests
-        run: cmake --build build --config Release --parallel 3 --target Rasp-vst3 rasp-dsp-check
-
-      - name: Test native DSP
-        run: ctest --test-dir build -C Release --output-on-failure --no-tests=error
-
-      - name: Build native VST3 validation host
-        run: cmake --build validator-build --config Release --parallel 3 --target validator
-
-      - name: Verify Apple Silicon bundle and run Steinberg validator
-        if: runner.os == 'macOS'
-        run: |
-          bundle="$PWD/build/bin/Rasp.vst3"
-          test "$(lipo -archs "$bundle/Contents/MacOS/Rasp")" = arm64
-          codesign --verify --strict --verbose=2 "$bundle"
-          validator-build/bin/Release/validator "$bundle"
-
-      - name: Verify Windows module and validation host architecture, run validator
+        with:
+          name: Rasp-Windows-${{ matrix.arch }}
+          path: single
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: runner.os == 'Windows'
-        shell: pwsh
-        env:
-          BUNDLE_ARCH: ${{ matrix.bundle_arch }}
-          PE_MACHINE: ${{ matrix.pe_machine }}
+        with:
+          name: Rasp-Windows-combined
+          path: combined
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: runner.os == 'macOS'
+        with:
+          name: Rasp-macOS-arm64
+          path: universal
+      - if: runner.os == 'Windows'
+        name: Test the single module first and the same combined ZIP on each architecture
         run: |
-          $bundle = (Resolve-Path build/bin/Rasp.vst3).Path
-          $hostExe = (Resolve-Path validator-build/bin/Release/validator.exe).Path
-          $module = Join-Path $bundle "Contents/$env:BUNDLE_ARCH-win/Rasp.vst3"
-          foreach ($binary in @($module, $hostExe)) {
-            $bytes = [IO.File]::ReadAllBytes($binary)
-            $offset = [BitConverter]::ToInt32($bytes, 0x3c)
-            if ([BitConverter]::ToUInt32($bytes, $offset) -ne 0x4550) { throw "Invalid PE signature: $binary" }
-            $machine = [BitConverter]::ToUInt16($bytes, ($offset + 4)).ToString('X4')
-            if ($machine -ne $env:PE_MACHINE) { throw "Unexpected PE machine $machine for $binary" }
+          $zip = Get-ChildItem combined -Filter '*.zip' -File -ErrorAction Stop
+          $digest = (Get-FileHash -LiteralPath $zip.FullName).Hash
+          if ((Get-Content combined/SHA256SUMS -Raw).Trim() -ne "$digest  $($zip.Name)") { throw 'Incorrect archive checksum' }
+          Write-Output "$env:ARCH $digest"
+          Expand-Archive -LiteralPath "single/Rasp-Windows-$env:ARCH.zip" -DestinationPath single
+          Expand-Archive -LiteralPath $zip.FullName -DestinationPath combined
+          $validator = (Get-ChildItem host -Filter validator.exe -File -Recurse | Select-Object -First 1).FullName
+          $probe = (Resolve-Path host/Release/rasp-host.exe).Path
+          foreach ($folder in 'single','combined') {
+            $bundle = (Resolve-Path "$folder/Rasp.vst3").Path
+            $module = "$bundle/Contents/$env:ARCH-win/Rasp.vst3"
+            python scripts/check_resources.py $bundle
+            if ($LASTEXITCODE) {exit $LASTEXITCODE}
+            python scripts/check_pe.py $env:ARCH $module $probe $validator
+            if ($LASTEXITCODE) {exit $LASTEXITCODE}
+            & $validator $bundle
+            if ($LASTEXITCODE) {exit $LASTEXITCODE}
+            python tests/check_vst.py $bundle --host $probe --arch "$env:ARCH-win"
+            if ($LASTEXITCODE) {exit $LASTEXITCODE}
+            python tests/editor.py $bundle $probe
+            if ($LASTEXITCODE) {exit $LASTEXITCODE}
           }
-          & $hostExe $bundle
-          exit $LASTEXITCODE
-
-      - name: Set up Python VST3 host
-        if: matrix.python_arch != ''
-        uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
-        with:
-          python-version: '3.12'
-          architecture: ${{ matrix.python_arch }}
-
-      - name: Install audio test dependencies
-        if: matrix.python_arch != ''
-        run: >-
-          python -m pip install --only-binary=:all: numpy==2.3.5 scipy==1.17.0 pedalboard==0.9.26
-
-      - name: Test rendered audio through the VST3 host
-        if: matrix.python_arch != ''
-        run: python tests/check_vst.py build/bin/Rasp.vst3
-
-      - name: Archive the tested bundle
-        working-directory: build/bin
-        run: cmake -E tar cf "Rasp-${{ matrix.platform }}.zip" --format=zip Rasp.vst3
-
-      - name: Upload the installable ZIP
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          path: build/bin/Rasp-${{ matrix.platform }}.zip
-          archive: false
-          if-no-files-found: error
+      - if: runner.os == 'Windows' && matrix.pedal
+        run: python tests/check_vst.py combined/Rasp.vst3
+      - if: runner.os == 'macOS'
+        name: Verify the identical universal archive in both native hosts
+        run: |
+          shasum -a 256 universal/Rasp-macOS-arm64.zip
+          ditto -x -k universal/Rasp-macOS-arm64.zip universal
+          bundle="$PWD/universal/Rasp.vst3"
+          python scripts/check_resources.py "$bundle"
+          lipo "$bundle/Contents/MacOS/Rasp" -verify_arch arm64 x86_64
+          otool -L "$bundle/Contents/MacOS/Rasp"
+          codesign --verify --strict --verbose=2 "$bundle"
+          validator=$(find host -type f -name validator | head -1)
+          "$validator" "$bundle"
+          python tests/check_vst.py "$bundle" --host host/rasp-host --arch MacOS
+          python tests/check_vst.py "$bundle"

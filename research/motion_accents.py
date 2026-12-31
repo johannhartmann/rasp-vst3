@@ -45,14 +45,14 @@ def render():
             assert control.max()<=1
             y += control*(read(key)-x)/PRESETS[key][key]
         z, gain = matched(y,TARGET)
-        path = OUT/take/'akzente.wav'
+        path = OUT/take/'accents.wav'
         sf.write(path,z,SR,subtype='PCM_24')
         a,s = sf.read(path)
         peak = true_peak(a)
         level = pyln.Meter(SR).integrated_loudness(a)
         assert s==SR and len(a)==len(x) and peak< -1. and abs(level-TARGET)<.03
         results[take] = dict(gestures=gestures,lufs=level,dbtp=peak,gain_db=gain,sha256=sha(path))
-    (OUT/'akzente.json').write_text(json.dumps(results,indent=2),encoding='utf8')
+    (OUT/'accents.json').write_text(json.dumps(results,indent=2),encoding='utf8')
 
 
 if __name__ == '__main__':

@@ -178,7 +178,7 @@ def main():
             overview.append(pair_gap)
             cursor += len(pair_gap)
         plot_pair(out, label, pair_rows, clips)
-    sf.write(out / "00_EMVD_Clean-Growl_4-Paare.wav", np.concatenate(overview), RATE, subtype="PCM_24")
+    sf.write(out / "00_EMVD_Clean-Growl_4-Pairs.wav", np.concatenate(overview), RATE, subtype="PCM_24")
     report = dict(source="User-provided EMVD 1.0", source_doi="10.5281/zenodo.8406322",
                   archive_md5="179f9d3aca33d1f4fb6b3d3c47192e73", target_lufs=target,
                   audition_status="Not heard by assistant: audio input unavailable in this session",
@@ -191,30 +191,30 @@ def main():
         writer = csv.DictWriter(f, fieldnames=timeline[0].keys())
         writer.writeheader()
         writer.writerows(timeline)
-    lines = ["# EMVD: erster Clean-/Growl-Vergleich", "",
-             f"Alle acht 3-s-Ausschnitte: {target:.2f} LUFS, ausschließlich konstanter Gain. 48 kHz mono / PCM24.",
-             "Der Assistent konnte die Audioeingabe dieser Sitzung nicht hören; dies ist eine Messauswertung und Hörvorbereitung.", "",
-             "[Gesamtvergleich](00_EMVD_Clean-Growl_4-Paare.wav)", "",
-             "| Start | Ende | Originaldatei | Original ab | Gain |", "| --- | --- | --- | --- | --- |"]
+    lines = ["# EMVD: first clean and growl comparison", "",
+             f"All eight 3 s excerpts at {target:.2f} LUFS, constant gain only. 48 kHz mono / PCM24.",
+             "The assistant could not hear these clips during this session. This report provides measurements and material for listening.", "",
+             "[Full comparison](00_EMVD_Clean-Growl_4-Pairs.wav)", "",
+             "| Start | End | Original file | Source offset | Gain |", "| --- | --- | --- | --- | --- |"]
     for t in timeline:
         lines.append(f"| {t['start_s']:.2f} s | {t['end_s']:.2f} s | {t['file']} | {t['source_start_s']:.3f} s | {t['gain_db']:.2f} dB |")
-    lines += ["", "## Messwerte der Originale", "", "| Datei | Peak dBFS | RMS dBFS | LUFS | Samples ≥ 0,999 | ACF-Kandidat Hz (Median) | ACF-Stärke |",
+    lines += ["", "## Source measurements", "", "| File | Peak dBFS | RMS dBFS | LUFS | Samples ≥ 0.999 | ACF candidate Hz (median) | ACF strength |",
               "| --- | --- | --- | --- | --- | --- | --- |"]
     for r in rows:
         per = r['periodicity']
         lines.append(f"| {r['file_name']} | {r['peak_dbfs']:.2f} | {r['rms_dbfs']:.2f} | {r['source_lufs']:.2f} | {r['samples_abs_ge_0_999']} | {per['candidate_hz_p10_p50_p90'][1]} | {per['median_normalized_acf']} |")
-    lines += ["", "ACF-Kandidat = dominante Wiederholungsrate in 80-ms-Fenstern nach Bandbegrenzung auf 50–1500 Hz. Bei rauer Stimme kann der Wert einer Unterperiode folgen; er belegt keine Melodietonhöhe. Clippingzählung schließt Verzerrung vor der Digitalisierung nicht aus.", "",
-              "## Vergleichsgrafiken", ""]
+    lines += ["", "The ACF candidate is the dominant repetition rate in 80 ms windows after filtering to 50–1500 Hz. Rough voices can produce subharmonics. This estimate cannot confirm the melody. The clipping count cannot rule out distortion before digitization.", "",
+              "## Comparison plots", ""]
     for i, (singer, register) in enumerate(PAIRS):
         label = f"{i + 1:02d}_Singer{singer}_{register}"
         lines.append(f"![{label}]({label}_analysis.png)")
-    lines += ["", "## Herkunft", "", "Modan Tailleur, Julien Pinquier, Laurent Millot, Corsin Vogel und Mathieu Lagrange: Extreme Metal Vocals Dataset (EMVD), Version 1.0, DOI 10.5281/zenodo.8406322, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Vom Nutzer bereitgestelltes Archiv. Änderungen der Hörkopien: Ausschnitt, 5-ms-Randblenden, gegebenenfalls Mono/Sampleratenkonvertierung, konstanter Pegelabgleich. Original-WAVs unverändert. Keine Empfehlung oder Billigung durch die Urheber impliziert.", ""]
+    lines += ["", "## Credits", "", "Modan Tailleur, Julien Pinquier, Laurent Millot, Corsin Vogel and Mathieu Lagrange. Extreme Metal Vocals Dataset (EMVD), version 1.0, DOI 10.5281/zenodo.8406322, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). User-supplied archive. Listening copies use excerpts, 5 ms fades, mono conversion or resampling as needed and constant gain. Original WAVs are unchanged. No endorsement implied.", ""]
     (out / "README.md").write_text("\n".join(lines), encoding="utf-8")
     # Decode the written files: validate format, length and quantized level match.
     for wav in out.glob("*.wav"):
         y, sr = sf.read(wav)
         assert sr == RATE and np.all(np.isfinite(y)) and np.max(np.abs(y)) < 1
-    decoded, _ = sf.read(out / "00_EMVD_Clean-Growl_4-Paare.wav")
+    decoded, _ = sf.read(out / "00_EMVD_Clean-Growl_4-Pairs.wav")
     assert len(decoded) == cursor
     for t in timeline:
         x = decoded[round(t['start_s'] * RATE):round(t['end_s'] * RATE)]

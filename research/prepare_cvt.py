@@ -114,10 +114,10 @@ def main():
         timelines[name] = timeline
 
     for voice in ('M', 'F'):
-        sequence(f"CVT_{voice}_A-bis-D.wav", [r for r in rows if r['voice'] == voice])
+        sequence(f"CVT_{voice}_A-to-D.wav", [r for r in rows if r['voice'] == voice])
     for label, technique, number, page in TECHNIQUES:
-        sequence(f"{label}_{technique}_M-dann-F.wav", [r for r in rows if r['label'] == label])
-    sequence("CVT_Alle_A-bis-D_M-dann-F.wav", rows)
+        sequence(f"{label}_{technique}_M-then-F.wav", [r for r in rows if r['label'] == label])
+    sequence("CVT_All_A-to-D_M-then-F.wav", rows)
     for row in rows:
         assert hashlib.sha256((SOURCE / row['file']).read_bytes()).hexdigest() == row['source_sha256']
     manifest = dict(target_lufs=target, method="Full decoded recordings, static gain only, original stereo/sample rate, 0.8 s gaps",
@@ -133,33 +133,33 @@ def main():
         writer.writeheader()
         for name, items in timelines.items():
             writer.writerows(dict(comparison=name, **item) for item in items)
-    md = ["# CVT: pegelangepasster Vergleich", "",
-          f"Acht vollständige Aufnahmen, jeweils {target:.2f} LUFS. {rate} Hz, {channels} Kanäle, PCM24.",
-          "Konstanter Gain; keine Schnitte, Tonhöhenänderung, Kompression oder Entrauschung. 0,8 s Pause zwischen Beispielen.", "",
-          "[Hörseite mit acht Playern](index.html) · [Männlich A–D](CVT_M_A-bis-D.wav) · [Weiblich A–D](CVT_F_A-bis-D.wav)", "",
-          "| Technik | M beginnt | F beginnt | M Länge | F Länge |", "| --- | --- | --- | --- | --- |"]
+    md = ["# CVT: level-matched comparison", "",
+          f"Eight full recordings, each at {target:.2f} LUFS. {rate} Hz, {channels} channels, PCM24.",
+          "Constant gain only. No edits, pitch changes, compression or denoising. Examples are separated by 0.8 s.", "",
+          "[Eight audio players](index.html) · [Male A–D](CVT_M_A-to-D.wav) · [Female A–D](CVT_F_A-to-D.wav)", "",
+          "| Technique | M start | F start | M duration | F duration |", "| --- | --- | --- | --- | --- |"]
     for i, (label, technique, _, _) in enumerate(TECHNIQUES):
         m, f = [r for r in rows if r['label'] == label]
-        md.append(f"| {label} {technique} | {timelines['CVT_M_A-bis-D.wav'][i]['start_s']:.3f} s | {timelines['CVT_F_A-bis-D.wav'][i]['start_s']:.3f} s | {m['duration_s']:.3f} s | {f['duration_s']:.3f} s |")
-    md += ["", "| Datei | Eingangs-LUFS | Gain dB | Ausgangs-LUFS | True Peak 4× dBTP |", "| --- | --- | --- | --- | --- |"]
+        md.append(f"| {label} {technique} | {timelines['CVT_M_A-to-D.wav'][i]['start_s']:.3f} s | {timelines['CVT_F_A-to-D.wav'][i]['start_s']:.3f} s | {m['duration_s']:.3f} s | {f['duration_s']:.3f} s |")
+    md += ["", "| File | Input LUFS | Gain dB | Output LUFS | True Peak 4× dBTP |", "| --- | --- | --- | --- | --- |"]
     for row in rows:
         md.append(f"| {row['file']} | {row['source_lufs']:.2f} | {row['gain_db']:+.2f} | {row['output_lufs']:.2f} | {row['output_true_peak_4x_dbtp']:.2f} |")
-    md += ["", "Die Kategorien stammen von den CVT-Quellseiten und Dateinummern. Keine eigene Hörklassifizierung des Assistenten. Eventuelle Einleitungen bleiben enthalten; es wurde nichts aufgrund unbestätigter Inhaltsannahmen entfernt. Die Dateien sind unterschiedliche Darbietungen, keine kontrollierten Vorher-/Nachher-Paare. Gleiche integrierte LUFS ersetzen keine subjektive Lautheitsbeurteilung einzelner Silben.", "",
-           "Quelle: Complete Vocal Institute / CVT Research. Audiodateien vom Nutzer lokal bereitgestellt. Original-MP3s unverändert; abgeleitete WAVs nur dekodiert und im Pegel angepasst. Keine CC0-Freigabe behauptet. Quelle, SHA-256, Gain und Versionen: manifest.json. Alle Exporte erneut eingelesen; Dateiformat, Samplezahl, Quantisierung, Ausgangspegel, Abschnittsidentität und unveränderte Originale geprüft.", ""]
+    md += ["", "Categories follow the CVT pages and file numbers. Any introductions remain intact. These are separate performances. Matching integrated loudness cannot ensure identical perceived loudness on each syllable.", "",
+           "Complete Vocal Institute / CVT Research. User-supplied files. Source MP3s are unchanged. WAVs use decoding and level matching only. No CC0 license is implied. See manifest.json for sources, SHA-256, gain and versions. All exports were checked for format, length, quantization, level, section identity and unchanged originals.", ""]
     (OUT / "README.md").write_text('\n'.join(md), encoding='utf-8')
     cards = []
     for label, technique, number, page in TECHNIQUES:
         players = []
         for row in [r for r in rows if r['label'] == label]:
-            voice = 'Männlich' if row['voice'] == 'M' else 'Weiblich'
+            voice = 'Male' if row['voice'] == 'M' else 'Female'
             players.append(f'<div class="voice"><b>{voice}</b><span>{row["duration_s"]:.1f} s · #{number}</span><audio controls preload="metadata" src="{row["output_file"]}"></audio></div>')
-        cards.append(f'<section><h2><span class="letter">{label}</span>{html.escape(technique)}</h2>{"".join(players)}<a href="{label}_{technique}_M-dann-F.wav">Männlich → weiblich am Stück</a> · <a href="{page}">Quelle</a></section>')
-    page = '''<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CVT · Melodie mit Rauigkeit</title><style>
+        cards.append(f'<section><h2><span class="letter">{label}</span>{html.escape(technique)}</h2>{"".join(players)}<a href="{label}_{technique}_M-then-F.wav">Male then female</a> · <a href="{page}">Source</a></section>')
+    page = '''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CVT · Melody with roughness</title><style>
 *{box-sizing:border-box}body{margin:0;background:#111922;color:#eaf1f7;font:17px/1.5 system-ui,sans-serif}main{max-width:1080px;margin:auto;padding:40px 24px}h1{font-size:clamp(28px,5vw,46px);line-height:1.12;margin:12px 0}h2{display:flex;gap:12px;align-items:center;font-size:23px;margin:0 0 20px}.eyebrow{color:#8ed6bf;letter-spacing:.13em;font-size:13px;font-weight:700}.lede{color:#b6c8d6;max-width:780px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin:30px 0}section,.runs{background:#1b2835;padding:24px;border:1px solid #334455;border-radius:16px}.letter{background:#8ed6bf;color:#112820;border-radius:8px;padding:2px 12px}.voice{margin:18px 0}.voice span{float:right;color:#b6c8d6;font-size:14px}audio{display:block;width:100%;margin:8px 0 18px}a{color:#9edfd0}small,footer{color:#b6c8d6}.runs .grid{margin:10px 0 0}.runs h2{margin-bottom:8px}footer{margin-top:24px;font-size:14px}a:focus-visible{outline:2px solid #8ed6bf;outline-offset:3px}
-</style><main><div class="eyebrow">RASP · REFERENZRUNDE 02</div><h1>Melodie mit Rauigkeit</h1><p class="lede">Welche Textur passt zur Stimme, während die Melodie klar bleibt? Vier Techniken, jeweils ein männliches und ein weibliches Beispiel. Vollständige Aufnahmen bei gemeinsam TARGET LUFS.</p>
-<div class="grid">CARDS</div><div class="runs"><h2>Alle vier Techniken nacheinander</h2><small>A Creaking · B Distortion · C Rattle · D Growl</small><div class="grid"><div><b>Männlich</b><audio controls preload="metadata" src="CVT_M_A-bis-D.wav"></audio></div><div><b>Weiblich</b><audio controls preload="metadata" src="CVT_F_A-bis-D.wav"></audio></div></div></div>
-<p>Beim Hören: Bleibt die Melodie deutlich? Passt die Art der Rauigkeit? Soll sie als kurzer Akzent oder durchgehend hörbar sein?</p><footer>Quelle: Complete Vocal Institute / CVT Research. Vom Nutzer bereitgestellte Aufnahmen. Konstanter Pegelabgleich, vollständige Dauer und Stereo erhalten. Unterschiedliche Darbietungen; Kategorien laut Quelle, kein eigenes Hörurteil des Assistenten. <a href="README.md">Pegel und Zeitmarken</a></footer></main>
+</style><main><div class="eyebrow">RASP · REFERENCE SERIES 02</div><h1>Melody with roughness</h1><p class="lede">Which texture fits the voice and keeps the melody clear? Four techniques, each with one male and one female example. Full recordings at TARGET LUFS.</p>
+<div class="grid">CARDS</div><div class="runs"><h2>All four techniques in sequence</h2><small>A Creaking · B Distortion · C Rattle · D Growl</small><div class="grid"><div><b>Male</b><audio controls preload="metadata" src="CVT_M_A-to-D.wav"></audio></div><div><b>Female</b><audio controls preload="metadata" src="CVT_F_A-to-D.wav"></audio></div></div></div>
+<p>Is the melody clear? Does the roughness fit as an accent or throughout?</p><footer>Complete Vocal Institute / CVT Research. User-supplied recordings with constant gain, full duration and original stereo. The source labels describe different performances. <a href="README.md">Levels and timestamps</a></footer></main>
 <script>const players=[...document.querySelectorAll('audio')];players.forEach(p=>p.addEventListener('play',()=>players.forEach(q=>{if(q!==p)q.pause()})));</script></html>'''
     (OUT / 'index.html').write_text(page.replace('TARGET', f'{target:.1f}').replace('CARDS', ''.join(cards)), encoding='utf-8')
     print(f"Verified 8 originals, 8 matched WAVs and 7 sequences; common target {target:.2f} LUFS", flush=True)

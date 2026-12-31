@@ -1,83 +1,50 @@
-# Soul-Rasp im Vollklang
+# Vocal roughness research
 
-**[Physikalische Offline-Versuche](physical/README.md)** mit getrenntem Rasp und Growl,
-gepulstem Creaking und gruppiertem Rattle. Die Hörseite vergleicht die bisherige
-und die neue Fassung auf sechs pegelangepassten Aufnahmen. Die Tests laufen
-mit dem vorhandenen Ah. Eigene Gesangsspuren lassen sich direkt rendern.
+The [offline physical-model experiments](physical/README.md) separate Rasp and Growl and add pulsed Creaking and grouped Rattle. The listening page compares the previous and new versions on six level-matched recordings. The tests use the included Ah vowel. You can also render your own vocal tracks.
 
-[Rattle · melodisch und markant](RATTLE.md) mit einem
-[direkten Vergleich](../build/phrase-motion/Rattle-AB.wav) zur bisherigen Gruppenfassung.
+The target is a rough edge that preserves pitch and vowel identity. All reference voices are human singers. These are historical offline studies. The [implementation plan](../concept.md) describes the live plug-in. Listening pages under `build/` require local renders.
 
-**Dritte Hörserie** mit [automatischen Akzenten](PHRASE_MOTION.md) auf neun
-Stimmen. [Hörseite mit Verläufen und A/B-Umschaltung](../build/phrase-motion/index.html).
+| Study | Material | Listening page |
+|---|---|---|
+| [Rattle](RATTLE.md) | Melodic and Bold compared with the earlier grouped version | [60-second comparison](../build/phrase-motion/Rattle-AB.wav) |
+| [Phrase motion](PHRASE_MOTION.md) | Automatic accents across nine voices | [Control curves and A/B](../build/phrase-motion/index.html) |
+| [Vocal motion](VOCAL_MOTION.md) | Manual accents and automatic control on six voices | [Audio](../build/vocal-motion/index.html) |
+| [CVT experiments](CVT_EXPERIMENTS.md) | 36 settings on four takes at −23 LUFS with separate Rasp, Growl, Creaking, Rattle and envelope variants | [A/B](../build/cvt-experiments/index.html) and [listening notes](CVT_LISTENING_NOTES.md) |
 
-**Zweite Hörserie** mit [gezielten Akzenten und automatischer Steuerung](VOCAL_MOTION.md)
-auf sechs Stimmen. [Direkt zum Hörvergleich](../build/vocal-motion/index.html).
+## References
 
-**Erste Hörserie:** Die [CVT-informierten Offline-Versuche](CVT_EXPERIMENTS.md)
-sind umgesetzt: 36 Einstellungen auf vier menschlichen Takes, mit getrennten
-Rasp-/Growl-Parametern, Creaking, Rattle und Varianten der Einsatzhüllkurve.
-[Hörseite mit A/B-Vergleich](../build/cvt-experiments/index.html).
-[Hörprotokoll des Assistenten mit fünf verdeckten Vergleichen](CVT_HOERPROTOKOLL.md).
-Alle Hörkopien liegen bei −23 LUFS. Der VST3-DSP bleibt bis zum Hörentscheid
-unverändert; die Prüfungen bestätigen Funktion, nicht Natürlichkeit.
+The [reference inventory](references/README.md) and [source list](references/SOURCES.md) cover clean vocals and rough textures, including distortion. The [EMVD comparison](references/EMVD_ANALYSIS.md) presents four clean and death-growl pairs over 27.8 seconds at −23 LUFS. Johann found the growls too extreme for a melodic voice.
 
-**Neuer Arbeitsschritt:** Rasp und Growl unabhängig regelbar entwickeln und
-ausschließlich an menschlichem Gesang prüfen. Erste heruntergeladene
-Gesangskandidaten, Herkunft und offene Referenzlücken stehen in
-[references/README.md](references/README.md).
-Auch Creaking, Distortion und Rattle bleiben als eigene Optionen offen.
-[Konkrete Referenzquellen und Hörliste](references/SOURCES.md).
-Weitere DSP-Arbeit folgt erst nach Auswahl geeigneter gesungener Referenzen.
+The eight [CVT recordings](references/cvt/README.md) cover Creaking, Distortion, Rattle and Growl. The [listening page](../build/cvt-comparison/index.html) uses full recordings at −23 LUFS. The [analysis](references/cvt/ANALYSIS.md) motivated phase-stable harmonic movement for Rasp and weak modulation with its own rate for Growl. These are hypotheses for processing vocals.
 
-**EMVD ist jetzt lokal verfügbar:** Vier Clean-/Death-Growl-Paare sind vermessen
-und als 27,8-s-Hörvergleich bei −23 LUFS vorbereitet.
-[Referenzbericht und Hördateien](references/EMVD_ANALYSIS.md).
+## The sustained Ah
 
-**Johanns Hörurteil:** Die EMVD-Growls sind zu extrem. Die melodische Stimme
-muss erhalten bleiben. Die acht vom Nutzer bereitgestellten Beispiele der
-[CVT-Auswahl](references/cvt/README.md) für Creaking, Distortion, Rattle und
-Growl sind vollständig auf −23 LUFS angeglichen. Die
-[Hörseite](../build/cvt-comparison/index.html) ist für den nächsten Hörentscheid bereit.
+The [full-band comparison](listening/Rasp-Ah-Full-Edge.wav) contains three versions of the same 2.49325 s vowel, 48 kHz mono at about −16.52 LUFS.
 
-**CVT-Analyse:** Alle acht Aufnahmen sind akustisch untersucht.
-[Befunde, Zeitfenster und konkrete nächste Versuche](references/cvt/ANALYSIS.md):
-phasenstabile Obertonbewegung für Rasp und schwache Modulation mit
-eigener Rate für Growl sind jetzt als Offline-Varianten verfügbar. Das sind
-Versuchshypothesen; der Echtzeit-DSP wurde dafür noch nicht geändert.
+| Start | Treatment | Listening question |
+|---|---|---|
+| 0.00000 s | Identical to the second Ah in the low-grain comparison | How much of the low edge survives in the full voice? |
+| 2.71325 s | Stronger energy redistribution between the first three partials | Does this movement carry through the vowel? |
+| 5.42650 s | The same movement also controls the relative levels of H4–H9 | Does the edge belong to the voice without growling or sounding electrical? |
 
-**Weiter mit dem [Vollklangvergleich](listening/Rasp-Ah-Kante-im-Vollklang.wav).** Alle drei Abschnitte spielen dasselbe vollständige „Ah“ bei 48 kHz mono und rund −16,52 LUFS. Sie sind je 2,49325 s lang. Die beiden neuen Varianten wurden vor der Übergabe gerendert. Johanns Hörurteil dazu steht aus.
+### Earlier results
 
-| Start | Fassung | Hörfrage |
-| --- | --- | --- |
-| 0,00000 s | Das zweite „Ah“ aus dem vorigen Tiefenkorn-Vergleich, sampleidentisch | Referenz. In der Gesamtstimme geht die tiefe Kante noch etwas unter. |
-| 2,71325 s | Stärkere Umverteilung von Energie zwischen den ersten drei Teiltönen | Trägt diese Bewegung allein schon durch den Vokal? |
-| 5,42650 s | Gleiche tiefe Bewegung, zusätzlich auf die relativen Stärken der vorhandenen Teiltöne H4 bis H9 übertragen | Wird die Kante als Teil der ganzen Stimme hörbar, ohne Growl oder den früheren elektrischen Eindruck? |
+- [Diagnostic at 50%](listening/Rasp-Diagnostic-Ah-50.wav). Variant C at 5.43 s was preferred but still sounded electrical. Random pulse displacement caused cancellations near 3 kHz. In 97 of 459 windows, 2.5–3.5 kHz lost more than 6 dB relative to dry. Removing the displacement reduced that count to zero.
+- [Vocal texture](listening/Rasp-Ah-Vocal-Texture.wav). Take 4 at 8.14 s accentuates existing differences between adjacent pulses at the same phase. The artifact decreased, but the desired rasp was still missing.
+- [Edge and body](listening/Rasp-Ah-Edge-and-Body.wav). Take 3 at 5.43 s sounded fuller. Johann heard mainly warmth in the lows.
+- [Low grain](listening/Rasp-Ah-Low-Grain.wav). Johann heard the desired rough edge in the isolated lows of take 4 at 8.14 s. It was harder to hear in the corresponding full-band take 2 at 2.71 s.
 
-## Was die Hörtests ergeben haben
+## Reproduction
 
-| Vergleich | Ergebnis auf dieser Stimme |
-| --- | --- |
-| [Diagnose bei 50 %](listening/Rasp-Diagnose-Ah-50.wav) | Variante C bei 5,43 s gefiel besser, klang aber weiter wie ein defektes elektrisches Gerät. Das zufällige Verschieben einzelner Pulse erzeugte beim Zumischen Einbrüche um 3 kHz. In 97 von 459 Fenstern verlor das Band 2,5–3,5 kHz mehr als 6 dB gegenüber dem trockenen Take. Nach Entfernen des zufälligen Zeitversatzes waren es 0 von 459. |
-| [Stimmtextur](listening/Rasp-Ah-Stimmtextur.wav) | Take 4 bei 8,14 s verstärkt vorhandene Abweichungen zwischen benachbarten Stimmpulsen an derselben Schwingungsphase. Das klang weniger kaputt. Der Soul-Rasp fehlte noch. |
-| [Kante und Körper](listening/Rasp-Ah-Kante-und-Koerper.wav) | Take 3 bei 5,43 s klang voller. In der Tiefe war für Johann hauptsächlich Wärme hörbar. |
-| [Tiefenkorn](listening/Rasp-Ah-Tiefenkorn.wav) | In Take 4 bei 8,14 s hörte Johann die gesuchte raue Kante im isolierten Tiefenbereich. Take 2 bei 2,71 s ist derselbe bearbeitete Vokal in voller Bandbreite. Hier ging die Kante noch etwas unter. |
-
-## Offline reproduzieren
-
-Vom Projektstamm aus ausführen. Erforderlich sind Python, NumPy, SciPy und FFmpeg mit dem Filter `loudnorm` im Suchpfad. Die Referenzumgebung nutzte Python 3.12, NumPy 2.3.5, SciPy 1.17.0 und FFmpeg 7.1.6.
+The original environment used Python 3.12 and FFmpeg 7.1.6 with `loudnorm` on PATH.
 
 ```sh
 python -m pip install numpy==2.3.5 scipy==1.17.0
 python research/render.py --out build/research --verify
 ```
 
-Der Renderer startet bei [ahh.wav](../examples/input/ahh.wav), schreibt die beiden letzten Hörvergleiche und prüft sie sowie die vorangegangenen Ausgangstakes gegen die gespeicherten PCM16-Samples. Die Toleranz beträgt einen Quantisierungsschritt. Die Prüffunktion verwendet die Referenz-WAVs ausschließlich zum Vergleich. Herkunft des trockenen Vokals: „ahh.wav“, hy96, CC0. [Quellennachweis](../examples/README.md)
+The renderer starts from [ahh.wav](../examples/input/ahh.wav) by hy96, [CC0](../examples/README.md). It recreates the last two comparisons and checks these and the earlier stages against stored PCM16 audio, allowing one quantization step. The stored WAVs serve only as references.
 
-[body.py](body.py) bildet die Versuche bis zur vollen, warmen Stimme ab. [grain.py](grain.py) verteilt die Energie der vorhandenen tiefen Teiltöne bei laufender Phase neu. Zeitliche Änderungen im Verhältnis dieser Teiltöne steuern im letzten Versuch auch benachbarte Obertöne. Die mittlere Energie der einzelnen Teiltöne und die kurzfristige Energiesumme ihrer Gruppe dienen als Nebenbedingungen. Das hält eine allgemeine Lautstärkeschwankung klein.
+[body.py](body.py) builds the warm full voice. [grain.py](grain.py) redistributes energy among low partials while retaining phase. Changes in their relative levels also control adjacent harmonics. Constraints on mean partial energy and short-term group energy limit overall loudness movement.
 
-## Übergabe an die VST3-Implementierung
-
-Die Messungen beziehen sich auf einen einzelnen gehaltenen Vokal um 167 Hz. In der letzten Fassung folgte die zusätzliche Bewegung im Bereich H4 bis H8 dem tiefen Korn im Modulationsband 18–55 Hz (kreuzvalidiertes R² = 0,83). Die mittlere Leistung dieser Teiltöne änderte sich um −0,03 dB gegenüber Take 1. Die Messung belegt die Kopplung. Das Urteil über den Soul-Rasp steht aus.
-
-Der erste Schritt ist der Hörentscheid zwischen Take 2 und 3 im Vollklangvergleich. Anschließend die bevorzugte Fassung auf einer gesungenen Phrase mit Konsonanten, wechselnden Tonhöhen und unterschiedlichen Registern prüfen. Der [C++-DSP](../src/RaspDSP.h) entspricht Version 0.2.0. Der Forschungsrenderer nutzt Filter mit Zugriff auf zukünftige Samples, feste Annahmen über diesen Vokal und einen Energieabgleich über den ganzen Take. Für die spätere Portierung sind ein kausaler Tonhöhentracker, begrenzte Vorausschau und ein gleitender Energieabgleich zu erproben. Den VST3-Render bei gleicher Lautheit gegen den ausgewählten Referenzabschnitt hören. Plattformziele und Host-Vertrag stehen im [Konzept](../concept.md).
+On this single vowel around 167 Hz, added H4–H8 movement followed low grain in the 18–55 Hz band with cross-validated R² of 0.83. Their average power changed by −0.03 dB from take 1. This measures coupling. Naturalness requires listening to level-matched versions on sung phrases with consonants, pitch changes and different registers. The offline filters use future samples, vowel-specific assumptions and whole-take energy matching. The [live DSP](../src/RaspDSP.h) needs causal tracking and sliding energy estimates.

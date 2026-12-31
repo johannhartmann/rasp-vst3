@@ -196,7 +196,7 @@
     }
   ],
   "timelines": {
-    "CVT_M_A-bis-D.wav": [
+    "CVT_M_A-to-D.wav": [
       {
         "key": "A_Creaking_M",
         "start_s": 0.0,
@@ -226,7 +226,7 @@
         "frames": 288623
       }
     ],
-    "CVT_F_A-bis-D.wav": [
+    "CVT_F_A-to-D.wav": [
       {
         "key": "A_Creaking_F",
         "start_s": 0.0,
@@ -256,7 +256,7 @@
         "frames": 288623
       }
     ],
-    "A_Creaking_M-dann-F.wav": [
+    "A_Creaking_M-then-F.wav": [
       {
         "key": "A_Creaking_M",
         "start_s": 0.0,
@@ -272,7 +272,7 @@
         "frames": 399215
       }
     ],
-    "B_Distortion_M-dann-F.wav": [
+    "B_Distortion_M-then-F.wav": [
       {
         "key": "B_Distortion_M",
         "start_s": 0.0,
@@ -288,7 +288,7 @@
         "frames": 289775
       }
     ],
-    "C_Rattle_M-dann-F.wav": [
+    "C_Rattle_M-then-F.wav": [
       {
         "key": "C_Rattle_M",
         "start_s": 0.0,
@@ -304,7 +304,7 @@
         "frames": 400367
       }
     ],
-    "D_Growl_M-dann-F.wav": [
+    "D_Growl_M-then-F.wav": [
       {
         "key": "D_Growl_M",
         "start_s": 0.0,
@@ -320,7 +320,7 @@
         "frames": 288623
       }
     ],
-    "CVT_Alle_A-bis-D_M-dann-F.wav": [
+    "CVT_All_A-to-D_M-then-F.wav": [
       {
         "key": "A_Creaking_M",
         "start_s": 0.0,
