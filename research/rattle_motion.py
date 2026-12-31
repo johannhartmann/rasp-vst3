@@ -2,7 +2,7 @@
 import numpy as np
 from scipy import ndimage
 from vocal_motion import low, rms, SR
-from cvt_experiments import smoothstep
+from reference_analysis import smoothstep
 
 
 def resonate(x, freq, width):

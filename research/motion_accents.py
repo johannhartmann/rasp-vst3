@@ -1,10 +1,4 @@
-"""Hand-drawn control automation on existing human takes, using the rendered layers."""
-import json
-import numpy as np
-import soundfile as sf
-from render_vocal_motion import OUT, SR, PRESETS, TARGET, matched, sha, true_peak
-from cvt_experiments import smoothstep
-import pyloudnorm as pyln
+"""Manual accent targets for Auto measurements and listening trials."""
 
 # start, full, fade, end (s), peak rasp and growl; no change to voice timing
 GESTURES = {
@@ -23,37 +17,3 @@ GESTURES = {
     'emvd_low': [(1.,1.22,1.50,1.9,.45,.32),(6.06,6.26,6.69,6.88,.42,.43),
                  (8.12,8.36,8.57,8.85,.58,.21),(12.47,12.73,13.1,13.6,.41,.42)]
 }
-
-
-def render():
-    manifest = json.loads((OUT/'manifest.json').read_text(encoding='utf8'))
-    results = {}
-    for take, gestures in GESTURES.items():
-        def read(name):
-            r = next(i for i in manifest['records'] if i['take']==take and i['variant']==name)
-            f = OUT/r['file']
-            assert sha(f)==r['sha256']
-            return sf.read(f)[0]*10**(-r['gain_db']/20)
-        x = read('dry')
-        t = np.arange(len(x))/SR
-        y = x.copy()
-        for j,key in enumerate(['rasp','growl']):
-            control = np.zeros_like(x)
-            for start,full,fade,end,*peaks in gestures:
-                assert 0<=start<full<=fade<end<=len(x)/SR
-                control += peaks[j]*smoothstep((t-start)/(full-start))*smoothstep((end-t)/(end-fade))
-            assert control.max()<=1
-            y += control*(read(key)-x)/PRESETS[key][key]
-        z, gain = matched(y,TARGET)
-        path = OUT/take/'accents.wav'
-        sf.write(path,z,SR,subtype='PCM_24')
-        a,s = sf.read(path)
-        peak = true_peak(a)
-        level = pyln.Meter(SR).integrated_loudness(a)
-        assert s==SR and len(a)==len(x) and peak< -1. and abs(level-TARGET)<.03
-        results[take] = dict(gestures=gestures,lufs=level,dbtp=peak,gain_db=gain,sha256=sha(path))
-    (OUT/'accents.json').write_text(json.dumps(results,indent=2),encoding='utf8')
-
-
-if __name__ == '__main__':
-    render()

@@ -111,12 +111,7 @@ CVT serves as a style reference, not a time-subtractable target shot.
 
 ### 1. Rasp: amplify existing overtone movement, keep the carrier phase stable
 
-To the previously preferred work in `research/grain.py` follow: movement of the
-relative partial pitches transferred to the range H4–H9, time profile of the
-The melodic phase is maintained. As control variant H1–H3 in the unchanged state
-Leave the ratio; on the other hand, the already preferred small redistribution in
-H1–H3. First 1, 2 and 4 dB additional movement above the lowest
-Compare the partials. In the first attempt, no additional pulse time shift.
+Test whether movement in the lower partials carries through to H4–H9 while preserving the melodic phase. Compare unchanged H1–H3 ratios with a small redistribution of energy among those partials. Start with 1, 2 and 4 dB of additional movement in the higher partials. Keep pulse timing fixed.
 The previously used modulation band around 15–50 Hz is an initial variant;
 Expand to 90 Hz without changing the depth at the same time.
 

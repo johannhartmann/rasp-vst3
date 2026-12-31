@@ -1,16 +1,4 @@
-# Listening to Rasp
-
-[Rasp 0.1 vs 0.2](throat-riot-0.1-vs-0.2.wav) uses the same sustained human vowel for each pass. Compare both versions at 50%, then listen for a second pulse at 100%.
-
-| Take | Dry | 0.1.0 at 50% | 0.2.0 at 50% | 0.2.0 at 100% |
-|---|---:|---:|---:|---:|
-| Ah | 0.00 s | 2.71 s | 5.43 s | 8.14 s |
-
-The gain corrections at 50% were +0.11 dB for 0.1.0 and −1.55 dB for 0.2.0. Listen for a low second note. A sustained vowel alone cannot establish how natural a soul rasp sounds across a phrase.
-
-The [prototype comparison](throat-riot-Listening-Comparison.wav) plays the same voice at 0%, 50% and 100% in version 0.1.0. Both files retain the original vocal samples and omit the former spoken-word section.
-
-## Recreate the comparison
+# Compare two Throat Riot builds
 
 Use Python with NumPy, SciPy, Pedalboard, FFmpeg on PATH and two different VST3 builds matching the host architecture. Use dry recordings with at least 400 ms of measurable audio.
 

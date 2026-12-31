@@ -1,7 +1,7 @@
 """Noncausal, audio-driven vocal gestures. Rates and envelopes never feed audio directly."""
 import numpy as np
 from scipy import ndimage, signal
-from cvt_experiments import smoothstep
+from reference_analysis import smoothstep
 from vocal_motion import SR, Voice, low, rms
 
 

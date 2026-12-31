@@ -18,7 +18,7 @@ from scipy import signal
 import check_vst as vst
 from listen_page import SETTINGS, create_page
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'research'))
-from cvt_experiments import track_pitch
+from reference_analysis import track_pitch
 from phrase_motion import PhrasedVoice
 from rattle_motion import render as rattle
 

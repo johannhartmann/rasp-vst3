@@ -102,7 +102,7 @@ lipo build/mac/bin/throat-riot.vst3/Contents/MacOS/throat-riot -archs
 
 ## Project documentation
 
-See the [contributor guide](CONTRIBUTING.md), [release process](RELEASE.md), [Windows test history](WINDOWS.md), [CI workflow](.github/workflows/build.yml), [implementation plan](concept.md), [research](research/PHRASE_MOTION.md) and [changelog](CHANGELOG.md).
+See the [contributor guide](CONTRIBUTING.md), [release process](RELEASE.md), [Windows test history](WINDOWS.md), [CI workflow](.github/workflows/build.yml), [implementation plan](concept.md), [research](research/README.md) and [changelog](CHANGELOG.md).
 
 ## License
 

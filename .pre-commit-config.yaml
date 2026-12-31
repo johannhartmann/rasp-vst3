@@ -36,7 +36,7 @@ repos:
         language: fail
         entry: Remove private material from the commit.
         files: '(?i)\.(pfx|p12|p8|pem|key|mobileprovision|cpr|wav|flac|aiff?|m4a|mp3|ogg|opus|zip|xz|vst3|pkg)$'
-        exclude: '^(examples/(input/ahh|throat-riot-0\.1-vs-0\.2|throat-riot-Listening-Comparison)|research/listening/throat-riot-(Ah-(Edge-and-Body|Full-Edge|Low-Grain|Vocal-Texture)|Diagnostic-Ah-50))\.wav$'
+        exclude: '^examples/input/ahh[.]wav$'
       - id: release-metadata
         name: Match CMake version and changelog
         language: python

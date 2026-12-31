@@ -1,11 +1,11 @@
-"""Additional Rattle renders. Preserve historical files and controls for A/B."""
+"""Render the Melodic and Striking references from the phrase controls."""
 import json
 from types import SimpleNamespace
 import numpy as np
 import pyloudnorm as pyln
 import soundfile as sf
 from scipy import signal
-from cvt_experiments import track_pitch
+from reference_analysis import track_pitch
 from render_phrase_motion import OUT, LEVEL, sha, matched, true_peak, metrics, ROOT, SR
 from rattle_motion import render
 
