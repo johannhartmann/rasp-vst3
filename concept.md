@@ -2,7 +2,7 @@
 
 Throat Riot is an open-source VST3 for dry, monophonic vocals. Rasp adds a grainy edge and Growl adds a lower rolling texture. Both are independently controllable and automatable. Preserve pitch, vowel identity and intelligibility. Creaking and Rattle provide additional accents. The release targets are a signed universal macOS package and a signed Windows bundle for Intel, AMD and Arm.
 
-**Experimental vocal model.** The [source-model study](research/VOCAL_MODEL.md) covers issues #3–14. The 24 kHz variant requires `THROAT_RIOT_VOCAL_MODEL=ON` in a separate build directory. Keep the current sound for release builds until the blind listening results support a change.
+**Experimental vocal model.** The [source-model study](research/VOCAL_MODEL.md) covers issues #3–14. The [fourth pass](research/VOCAL_MODEL.md#fourth-pass-on-texture-identity) tests pulse recovery, syllable timing and grouped Rattle contacts. The [fifth pass](research/VOCAL_MODEL.md#fifth-pass-on-vowel-texture-and-short-accents) keeps the warmer Growl and Striking rate change in the offline probe for further comparisons. The [sixth pass](research/VOCAL_MODEL.md#sixth-pass-on-the-growl-pulse) tests the low and high bands of Growl together. The 24 kHz variant requires `THROAT_RIOT_VOCAL_MODEL=ON` in a separate build directory. Keep the current sound for release builds until the blind listening results support a change.
 
 **Listening experiment 0.9.11** remains separate from the default build. See the [authenticity plan](research/AUTHENTICITY_PLAN.md) and [blind listening report](research/LISTENING_011.md).
 

@@ -51,9 +51,14 @@ def measure(samples):
     return mono, level, peak, pitch.selected_array["frequency"]
 
 
-def render(bundle, source, values, version):
+def render_samples(bundle, source, values, version):
     events = [(0, i, v / 100) for i, v in enumerate(values, 1)]
     samples, _, meta = vst.native(bundle, source, RATE, 128, events, version=version)
+    return samples, meta
+
+
+def render(bundle, source, values, version):
+    samples, meta = render_samples(bundle, source, values, version)
     return measure(samples), meta
 
 

@@ -191,12 +191,26 @@ class VoiceProcessor {
         // At high F0, LPC can fit an individual harmonic as if it were a
         // narrow formant. Smooth the envelope in frequency by tapering lags.
         const double smoothing = 2.0 * pi * std::max(40.f / rate, 0.32f / targetPeriod);
-        for (int lag = 0; lag <= order; ++lag) {
-            double sum = 0;
-            for (int i = lag; i < frameLength; ++i)
-                sum += static_cast<double>(lpcFrame[i]) * lpcFrame[i - lag];
-            const double width = lag * smoothing;
-            autocorrelation[lag] = sum * std::exp(-0.5 * width * width);
+        // Accumulate adjacent lags together. Independent sums allow SIMD
+        // without changing the order of the samples in any individual lag.
+        if constexpr (Wide) {
+            for (int i=0; i<order; ++i)
+                for (int j=0; j<=i; ++j)
+                    autocorrelation[j]+=double(lpcFrame[i])*lpcFrame[i-j];
+            for (int i=order; i<frameLength; ++i)
+                for (int j=0; j<=order; ++j)
+                    autocorrelation[j]+=double(lpcFrame[i])*lpcFrame[i-j];
+        } else {
+            for (int lag=0; lag<=order; ++lag) {
+                double sum=0;
+                for (int i=lag; i<frameLength; ++i)
+                    sum+=double(lpcFrame[i])*lpcFrame[i-lag];
+                autocorrelation[lag]=sum;
+            }
+        }
+        for (int lag=0; lag<=order; ++lag) {
+            const double width=lag*smoothing;
+            autocorrelation[lag]*=std::exp(-0.5*width*width);
         }
         if (autocorrelation[0] < 1.e-11) { targetK.fill(0); return; }
         double error = autocorrelation[0] * 1.004 + 1.e-12;
@@ -464,14 +478,15 @@ public:
         for (auto v : {d,c,b,a}) ring.push(v);
         return ring.cubic(1.5f);
     }
-    std::array<float,22> trace() const noexcept {
+    std::array<float,26> trace() const noexcept {
         auto& h=motion.history();
         auto formants=motion.tract.resonances();
         return {rate/period,gate,cycle,h.source.clock.phase,h.source.clock.divisor,
                 h.source.clock.hz,h.pulses.depth,h.source.depth,h.engagement,h.pressure,
                 reconstructionError,speech.at(baseDelay),polarity,h.bend,
                 h.source.rasp.prev,h.source.growl.prev,h.source.strain,h.source.accent,
-                formants[0],formants[1],formants[2],formants[3]};
+                formants[0],formants[1],formants[2],formants[3],
+                h.source.focus,h.source.expression,motion.activeRasp,motion.activeGrowl};
     }
 #endif
     const auto& meters() const noexcept { return motion; }

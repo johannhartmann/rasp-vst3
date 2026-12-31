@@ -45,11 +45,15 @@ class VocalTract {
             return moved.run(x)-dry.run(x);
         }
     } body, mouth;
+    Mode f1Dry, f1Moved, f2Dry, f2Moved;
+    float f1Hz=550, f2Hz=1500, support=0, reliability=0;
+    int refresh=0;
     float amount=0;
 #ifdef THROAT_RIOT_TRACE
 public:
-    float movement=0;
+    float movement=0, applied1=0, applied2=0;
     std::array<float,4> resonances() const noexcept {
+        if (refresh>0) return {body.target,mouth.target,applied1,applied2};
         return {body.target,mouth.target,body.hz*(1-movement),mouth.hz*(1-movement)};
     }
 private:
@@ -67,10 +71,42 @@ public:
     }
     void reset() noexcept {
         clearColour();
+        clearBody();
         open=targetOpen=front=targetFront=.5f;
         lower.tune(tau*dt*1700);
         upper.tune(tau*dt*3000);
         clear();
+    }
+    void clearBody() noexcept {
+        f1Dry=f1Moved=f2Dry=f2Moved={};
+        f1Dry.radius=f1Moved.radius=body.dry.radius;
+        f2Dry.radius=f2Moved.radius=mouth.dry.radius;
+        f1Hz=body.target;
+        f2Hz=mouth.target;
+        support=reliability=0;
+        refresh=0;
+    }
+    float growlBody(float x,float depth,float effort,float confidence,float pitch) noexcept {
+        f1Hz+=dt*42*(body.target-f1Hz);
+        f2Hz+=dt*42*(mouth.target-f2Hz);
+        float change=std::abs(f1Hz-body.target)+std::abs(f2Hz-mouth.target);
+        float trust=std::clamp((445-pitch)/210,0.f,1.f)*std::clamp(1-change/420,0.f,1.f);
+        reliability+=dt*80*(confidence*trust-reliability);
+        support+=dt*19*(effort*reliability-support);
+        if (--refresh<=0) {
+            refresh=12;
+            float shift1=1-depth*support;
+            float shift2=1-.65f*depth*support;
+            f1Dry.tune(tau*dt*f1Hz);
+            f1Moved.tune(tau*dt*f1Hz*shift1);
+            f2Dry.tune(tau*dt*f2Hz);
+            f2Moved.tune(tau*dt*f2Hz*shift2);
+#ifdef THROAT_RIOT_TRACE
+            applied1=f1Hz*shift1;
+            applied2=f2Hz*shift2;
+#endif
+        }
+        return reliability*((f1Moved.run(x)-f1Dry.run(x))+.65f*(f2Moved.run(x)-f2Dry.run(x)));
     }
     void clearColour() noexcept {
 #ifdef THROAT_RIOT_TRACE

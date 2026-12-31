@@ -9,23 +9,29 @@ import tempfile
 
 import numpy as np
 from scipy.io import wavfile
-from scipy.signal import butter, hilbert, resample_poly, sosfilt
+from scipy.signal import butter, hilbert, resample_poly, sosfilt, sosfiltfilt
 
 RATE = 48000
 COLUMNS = "pitch gate cycle roll divisor roll_hz raw_depth depth engagement pressure error speech polarity bend".split()
 COLUMNS += "rasp_open growl_open strain accent f1_target f2_target f1_applied f2_applied".split()
+COLUMNS += "focus expression active_rasp active_growl".split()
 VARIANTS = {
     "baseline": "", "aligned": "align", "closure": "align obstruct",
     "half": "direct=.5", "linear": "direct=0", "source": "align obstruct direct=.25",
     "floor": "floor", "coupled": "coupled", "free55": "free hz=55",
     "free70": "free hz=70", "free85": "free hz=85", "memory": "memory",
     "wide": "wide", "cubic": "cubic", "wide-cubic": "wide cubic",
-    "previous-rasp": "wide model previous-rasp",
+    "previous-rasp": "wide v2 previous-rasp", "v2": "wide v2",
+    "v3": "wide v3", "grain": "wide v3 contacts=1", "roll": "wide v3 contacts=2 protect=.82",
+    "catch": "wide v3 contacts=4", "chatter": "wide v3 contacts=8",
+    "surge": "wide model surge", "warm": "wide model warm", "balance": "wide model balance",
+    "excitation": "wide v2 excite sharp=1.18", "flat-source": "wide v2 excite",
+    "resonant": "wide v2 body", "phrasing": "wide v2 phrase",
     "narrow": "model", "candidate": "wide model", "no-air": "wide model quiet",
     "hiss": "wide model stationary", "old-clock": "wide model original",
     "effort": "effort", "half-random": "effort random=.5", "no-random": "effort random=0",
-    "polarity": "polarity", "yin": "yin", "tilt": "wide model tilt",
-    "shift3": "wide model shift=.03", "shift6": "wide model shift=.06",
+    "polarity": "polarity", "yin": "yin", "tilt": "wide v2 tilt",
+    "shift3": "wide v2 shift=.03", "shift6": "wide v2 shift=.06",
     "filter": "shift=.06", "filter-only": "filter-only shift=.06",
     "damping": "damp=.22", "sustained": "sustain hz=77", "null": "filter-only",
 }
@@ -56,6 +62,29 @@ def modulation(signal, lo, hi):
     band = (f >= 30) & (f <= 200)
     peak = f[band][spectrum[band].argmax()]
     return float(peak), float(np.linalg.norm(spectrum[band])/(np.linalg.norm(spectrum)+1.e-12))
+
+
+def shared_pulse(samples, start):
+    """Measure a common envelope rate and its depth across bands on a held vowel."""
+    i = round(start*1000)
+    if i < 0 or i+250 > len(samples)*1000/RATE:
+        raise ValueError("Select a complete 250 ms window.")
+    window = np.hanning(250)
+    bands = [(85, 870), (900, 1950), (2000, 3800), (3900, 7500)]
+    envelopes = []
+    for band in bands:
+        filt = butter(3, band, fs=RATE, btype="bandpass", output="sos")
+        amplitude = abs(hilbert(sosfiltfilt(filt, samples)))
+        envelopes.append(resample_poly(amplitude, 1, 48)[i:i+250])
+    means = np.asarray(envelopes) @ window / window.sum()
+    # Ignore bands below -60 dB relative to the strongest envelope.
+    valid = means > max(1.e-12, .001*max(means))
+    if not valid.any():
+        return None, [None]*len(bands)
+    curves = np.asarray(envelopes)/np.maximum(means[:, None], 1.e-12)-1
+    depth = 2*abs(np.fft.rfft(curves*window, 1000, axis=1))/window.sum()
+    hz = 32 + int(np.sum(depth[valid, 32:104]**2, axis=0).argmax())
+    return hz, [float(value) if ok else None for value, ok in zip(depth[:, hz], valid)]
 
 
 def describe(x, y, d, rate):
@@ -159,7 +188,8 @@ def phrase_windows(x, y, d, rate):
                     best = strength.argmax()
                     row["offset_hz"] = float(step*offsets[best])
                     row["coherence"] = float(strength[best]/max(abs(cross[:, best]).sum(), 1.e-20))
-        for name in ("engagement", "pressure", "strain", "accent", "f1_target", "f2_target", "f1_applied", "f2_applied"):
+        for name in ("engagement", "pressure", "strain", "accent", "focus", "expression",
+                     "active_rasp", "active_growl", "f1_target", "f2_target", "f1_applied", "f2_applied"):
             row[name] = float(d[name][mid])
         yield row
 
@@ -199,6 +229,9 @@ def controls():
     phase = 2*np.pi*(156*t+38.5*t*t/2)
     yield "glide", (.22*np.cos(phase)+.1*np.cos(3*phase)).astype("f")
     x = .25*np.cos(2*np.pi*370*t)
+    rate, depths = shared_pulse(x*(1+.25*np.cos(2*np.pi*55*t)), .75)
+    assert rate == 55 and abs(depths[0]-.25) < .01
+    assert shared_pulse(np.zeros_like(x), .75)[0] is None
     for hz in (77, 185):
         y = x*(1+.6*np.cos(2*np.pi*hz*t))
         assert abs(modulation(y, 100, 800)[0]-hz) < 1
@@ -214,6 +247,8 @@ if __name__ == "__main__":
     parser.add_argument("--controls", action="store_true")
     parser.add_argument("--frames", action="store_true", help="Write per-transition measurements")
     parser.add_argument("--trace", action="store_true")
+    parser.add_argument("--pulse-at", type=float, metavar="SECONDS",
+                        help="Measure the shared envelope pulse in a 250 ms vowel window")
     for knob, default in [("rasp", 55), ("growl", 50), ("auto", 0)]:
         parser.add_argument("--"+knob, default=default, type=int, choices=range(101), metavar="0..100")
     args = parser.parse_args()
@@ -238,6 +273,10 @@ if __name__ == "__main__":
                                  **describe(x, y, trace, rate)))
                 if args.frames:
                     rows[-1].update(transitions(args.out, stem, x, y, trace, rate))
+                if args.pulse_at is not None:
+                    hz, depths = shared_pulse(y, args.pulse_at)
+                    rows[-1].update(pulse_start_s=args.pulse_at, pulse_hz=hz,
+                                    **dict(zip(("depth_85", "depth_900", "depth_2000", "depth_3900"), depths)))
                 wavfile.write(args.out/(stem+".wav"), RATE, y)
                 if args.trace:
                     np.savez_compressed(args.out/(stem+".npz"), **trace)

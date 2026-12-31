@@ -4,6 +4,7 @@ import csv
 import json
 from pathlib import Path
 import random
+import re
 import subprocess
 import sys
 from statistics import median
@@ -20,6 +21,31 @@ def matched(measurements):
     return [z[0]*10**((target-z[1])/20) for z in measurements]
 
 
+def residual_db(x, y):
+    """Energy outside a scaled dry copy. This does not measure perceived roughness."""
+    x = np.asarray(x, dtype=np.float64)
+    energy = max(float(x @ x), 1e-20)
+    delta = y - x * ((x @ y) / energy)
+    return 10 * np.log10(max((delta @ delta) / energy, 1e-16))
+
+
+def closest_depth(process, depth, target):
+    best = None
+    tried = set()
+    for _ in range(5):
+        if depth in tried:
+            break
+        tried.add(depth)
+        samples, level, latency, module = process(depth)
+        error = target - level
+        if best is None or abs(error) < best[0]:
+            best = (abs(error), depth, samples, level, latency, module)
+        if abs(error) <= .3:
+            break
+        depth = max(1, min(100, round(depth * 10**(error/20))))
+    return best[1:]
+
+
 def generate(args):
     if args.probe:
         sys.path.insert(0, str(lab.ROOT/"research"))
@@ -27,7 +53,7 @@ def generate(args):
         labels = [args.against, args.variant]
         if len(set(labels)) != 2 or any(label not in probe.VARIANTS for label in labels):
             raise ValueError(f"Choose two distinct variants from {list(probe.VARIANTS)}")
-        module = lab.digest(args.probe)
+        probe_hash = lab.digest(args.probe)
     else:
         lab.prepare(args.bundle, args.host, args.version)
         reference = lab.LAB / lab.manifest.get("bundle", "throat-riot.vst3")
@@ -40,6 +66,21 @@ def generate(args):
     except (OSError, subprocess.CalledProcessError):
         revision = "unknown"
     out.mkdir(exist_ok=False, parents=True)
+    listener = out/"listener"
+    listener.mkdir()
+
+    def process(x, settings, i):
+        if args.probe:
+            flags = probe.VARIANTS[labels[i]]
+            y, _ = probe.run(args.probe.resolve(), x, settings, flags)
+            latency = 66 if "wide" in flags.split() else 96
+            module = probe_hash
+        else:
+            y, meta = lab.render_samples([reference, lab.current][i], x, settings, versions[i])
+            latency = meta["latency"]
+            module = lab.digest(Path(meta["path"]))
+        return y, residual_db(x, y), latency, module
+
     entries, checks = [], []
     for path in args.input:
         x, rate = sf.read(path)
@@ -56,19 +97,26 @@ def generate(args):
                 other = values.copy()
                 if args.candidate_depth:
                     other[EFFECTS[effect]] = args.candidate_depth
+                levels = []
                 for i, controls in enumerate([values, other]):
-                    if args.probe:
-                        y, _ = probe.run(args.probe.resolve(), x, controls, probe.VARIANTS[labels[i]])
-                        wet = lab.measure(y)
-                        latency = 66 if "wide" in probe.VARIANTS[labels[i]].split() else 96
+                    if i and args.match_residual:
+                        def candidate(setting):
+                            settings = other.copy()
+                            settings[EFFECTS[effect]] = setting
+                            return process(x, settings, 1)
+
+                        setting, y, level, latency, module = closest_depth(candidate, depth, levels[0])
+                        other[EFFECTS[effect]] = setting
                     else:
-                        wet, meta = lab.render([reference, lab.current][i], x, controls, versions[i])
-                        latency = meta["latency"]
-                        module = lab.digest(Path(meta["path"]))
+                        y, level, latency, module = process(x, controls, i)
+                    wet = lab.measure(y)
+                    levels.append(level)
                     renders.append(wet)
                     checks.append(dict(source=source, version=labels[i], effect=effect,
                                        depth=controls[EFFECTS[effect]], latency=latency,
-                                       module=module, **screen(dry, wet)))
+                                       module=module, residual_db=level, residual_gap_db=level-levels[0], **screen(dry, wet)))
+                if args.match_residual and abs(levels[1]-levels[0]) > 1:
+                    print(f"Residual mismatch over 1 dB for {path.name} {effect} {depth}")
                 index = len(entries)
                 case = out / str(index)
                 case.mkdir()
@@ -84,7 +132,8 @@ def generate(args):
                 if np.ptp([r["lufs"] for r in records]) > .2 or max(r["peak_dbtp"] for r in records) > -1:
                     raise ValueError(f"Level matching failed in case {index}")
                 entries.append(dict(index=index, singer=path.stem, source=source,
-                                    effect=effect, depth=depth, kind="pair", controls=[values, other], renders=records))
+                                    effect=effect, depth=depth, kind="pair", residual_db=levels,
+                                    controls=[values, other], renders=records))
     trials = list(entries)
     for kind in ("repeat", "identical"):
         trials.extend(dict(row, kind=kind) for row in rng.sample(entries, max(1, len(entries)//10)))
@@ -106,77 +155,103 @@ def generate(args):
                 chunk[:480] *= fade
                 chunk[-480:] *= fade[::-1]
             parts.extend([chunk, np.zeros(9600)])
-        sf.write(out/f"trial-{number:03d}.wav", np.concatenate(parts), rate, subtype="PCM_24")
+        sf.write(listener/f"trial-{number:03d}.wav", np.concatenate(parts), rate, subtype="PCM_24")
     with (out/"screen.csv").open("w", newline="", encoding="utf-8") as file:
         writer = csv.DictWriter(file, fieldnames=checks[0])
         writer.writeheader()
         writer.writerows(checks)
-    key = dict(seed=args.seed, versions=labels, revision=revision, start=args.start, seconds=args.seconds,
+    key = dict(seed=args.seed, match_residual=args.match_residual, versions=labels, revision=revision, start=args.start, seconds=args.seconds,
                modules=[r["module"] for r in checks[:2]], trials=trials)
     (out/"key.json").write_text(json.dumps(key, indent=2), encoding="utf-8")
     page = Path(__file__).with_suffix(".html").read_text(encoding="utf-8")
     session = "votes-" + lab.digest(out/"key.json")[:16]
     page = page.replace("__COUNT__", str(len(trials))).replace("__SESSION__", session)
-    (out/"index.html").write_text(page, encoding="utf-8")
-    print(f"{len(trials)} trials in {out}. Open index.html and save votes before opening key.json.")
+    (listener/"index.html").write_text(page, encoding="utf-8")
+    print(f"{len(trials)} trials in {listener}. Keep the parent folder private.")
 
 
-def score(folder, votes_path):
-    key_path = folder/"key.json"
-    key = json.loads(key_path.read_text(encoding="utf-8"))
-    data = json.loads(votes_path.read_text(encoding="utf-8"))
-    if data["session"] != "votes-" + lab.digest(key_path)[:16]:
+def read_votes(key, session, data):
+    if data["session"] != session:
         raise ValueError("The votes belong to another session.")
     trials = key["trials"]
     if len(data["votes"]) != len(trials):
         raise ValueError("Finish the trials before opening the results.")
     pairs, repeats, identical = {}, [], []
-    reference, candidate = key["versions"]
+    candidate = key["versions"][1]
     for row, vote in zip(trials, data["votes"]):
         if vote["trial"] != row["trial"]:
             raise ValueError("Trial numbers do not match.")
         pref = vote["preference"]
+        scores = [int(vote[k]) for k in ("scoreA", "scoreB", "strengthA", "strengthB")]
+        if pref not in ("A", "B", "Tie") or not all(0 <= v <= 10 for v in scores):
+            raise ValueError(f"Invalid rating on trial {row['trial']}")
         if row["kind"] == "identical":
             identical.append(pref == "Tie")
             continue
         side = "A" if row["A"] == candidate else "B"
         label = vote["texture"].lower().split()[0]
+        register = re.search(r"(?:^|_)(low|mid|high)(?:_|$)", row["singer"].lower())
         result = dict(index=row["index"], effect=row["effect"], depth=row["depth"],
-                      singer=row["singer"], label=label, hit=label == row["effect"],
+                      register=register[1] if register else "unknown",
+                      singer=row["singer"], label=label, hit=label == row["effect"] and min(scores[2:]) > 0,
                       score=int(vote["score"+side]),
                       baseline=int(vote["score"+("B" if side == "A" else "A")]),
-                      matched=vote["strengthA"] == vote["strengthB"],
+                      matched=scores[2] == scores[3],
                       preference="Tie" if pref == "Tie" else row[pref])
         if row["kind"] == "repeat":
             repeats.append(result)
         else:
             pairs[row["index"]] = result
-    print("Per take (preference, identification and matched intensity)")
+    print("Per take (preference, identification, matched intensity, reference and candidate scores)")
     for r in pairs.values():
-        print(r["singer"], r["effect"], r["depth"], r["preference"], r["label"], r["matched"])
+        print(r["singer"], r["effect"], r["depth"], r["preference"], r["label"], r["matched"], r["baseline"], r["score"])
     print(f"Identical ties {sum(identical)}/{len(identical)}")
     for field in ("label", "preference"):
         same = sum(r[field] == pairs[r["index"]][field] for r in repeats)
         print(f"Repeated {field} agreement {same}/{len(repeats)}")
-    print(f"Median scores for {reference} and {candidate}. W/L/T at equal perceived intensity only.")
-    for name, depth in sorted({(r["effect"], r["depth"]) for r in pairs.values()}):
-        group = [r for r in pairs.values() if (r["effect"], r["depth"]) == (name, depth)]
-        matched = [r["preference"] for r in group if r["matched"]]
+    return list(pairs.values())
+
+
+def score(folder, votes_paths):
+    key_path = folder/"key.json"
+    key = json.loads(key_path.read_text(encoding="utf-8"))
+    session = "votes-" + lab.digest(key_path)[:16]
+    seen = set()
+    pairs = []
+    for path in votes_paths:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        digest = json.dumps(data["votes"], sort_keys=True)
+        if digest in seen:
+            raise ValueError(f"Duplicate responses in {path.name}")
+        seen.add(digest)
+        print(f"Listener {len(seen)}")
+        pairs.extend(read_votes(key, session, data))
+    reference, candidate = key["versions"]
+    print(f"Raw median scores for {reference} and {candidate}. W/L/T requires a correct label and equal nonzero intensity.")
+    for name, depth in sorted({(r["effect"], r["depth"]) for r in pairs}):
+        group = [r for r in pairs if (r["effect"], r["depth"]) == (name, depth)]
+        matched = [r["preference"] for r in group if r["matched"] and r["hit"]]
+        failed = [r for r in group if not r["hit"]]
         counts = "/".join(str(matched.count(k)) for k in (candidate, reference, "Tie"))
-        print(name, depth, "identified", f"{sum(r['hit'] for r in group)}/{len(group)}",
+        registers = {reg: median(r["score"] for r in group if r["register"] == reg)
+                     for reg in sorted({r["register"] for r in group})}
+        print(name, depth, "identified and audible", f"{len(group)-len(failed)}/{len(group)}",
               "medians", median(r["baseline"] for r in group), median(r["score"] for r in group),
-              "W/L/T", counts)
+              "W/L/T", counts, "failed labels or absent", len(failed),
+              "candidate by register", registers)
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", nargs="*", type=Path)
-    parser.add_argument("--score", type=Path, help="Score an exported vote file against the existing --out folder")
+    parser.add_argument("--score", type=Path, nargs="+", help="Score exported vote files against the existing --out folder")
     parser.add_argument("--probe", type=Path, help="Compare an offline variant with its baseline")
     parser.add_argument("--variant", help="Probe variant from research/vocal_probe.py")
     parser.add_argument("--against", default="baseline", help="Reference variant for --probe")
     parser.add_argument("--auto", type=int, default=0, choices=range(101), metavar="0..100")
-    parser.add_argument("--candidate-depth", type=int, choices=range(1, 101), metavar="1..100")
+    match = parser.add_mutually_exclusive_group()
+    match.add_argument("--match-residual", action="store_true", help="Approximate equal dry-orthogonal energy")
+    match.add_argument("--candidate-depth", type=int, choices=range(1, 101), metavar="1..100")
     parser.add_argument("--version", default=lab.vst.VERSION, help="Expected candidate version")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--bundle", type=Path, default=lab.ROOT/"build/riot/bin/throat-riot.vst3")

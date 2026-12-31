@@ -15,7 +15,12 @@ struct Model {
     bool filterOnly=false, connected=false;
     float damping=0;
     float freeHz=55, direct=1, modulation=1, randomness=1, shift=0;
-    static Model candidate() noexcept {
+    bool phrasing=false, excitationOnly=false, resonance=false;
+    float sharpness=0;
+    enum { Grain=1, Roll=2, Catch=4, Chatter=8, Surge=16, Warm=32, Balance=64 };
+    unsigned contacts=0;
+    float protect=0;
+    static Model previous() noexcept {
         Model m;
         m.align=m.obstruct=m.memory=m.cubic=m.effort=m.polarity=true;
         m.clock=Coupled;
@@ -24,6 +29,18 @@ struct Model {
         m.direct=.25f;
         m.modulation=.16f;
         m.randomness=.25f;
+        return m;
+    }
+    static Model third() noexcept {
+        Model m=previous();
+        m.excitationOnly=m.phrasing=m.resonance=true;
+        m.sharpness=1.18f;
+        return m;
+    }
+    static Model candidate() noexcept {
+        Model m=third();
+        m.contacts=Grain|Roll|Catch|Chatter;
+        m.protect=.82f;
         return m;
     }
 };
@@ -101,6 +118,53 @@ struct Source {
         lastPhase=cycle;
     }
 
+    // A hard contact consumes the available excursion. Sample the
+    // envelope once per vocal cycle, halfway between successive closures.
+    // The rebound competes with the next contact for a few cycles.
+    struct Contact {
+        float excursion=.5f, rebound=0, depth=0, offset=0;
+        bool ready=true;
+        void advance(float cycle,float force,float perturbation,float hz) noexcept {
+            if (cycle<.5f) { ready=true; return; }
+            if (!ready) return;
+            ready=false;
+            float recovery=std::clamp(170.f/hz,.42f,1.f);
+            float next=ease(.69f+.38f*force-(.41f+.43f*force)*excursion
+                            +.045f*rebound+.42f*perturbation);
+            rebound=excursion-next;
+            excursion=.28f+.47f*next+.25f*excursion;
+            depth=next-.52f;
+            offset=std::clamp(-.115f*depth+.072f*rebound,-.16f,.16f)*recovery;
+        }
+    } contact;
+
+    // Energy accumulates between contacts. Once the fold starts making
+    // contact it loses energy faster and must recover before a new group.
+    struct RattleGroup {
+        float charge=0, activity=0;
+        // A fast rise against a slower reference makes a changing vowel
+        // accelerate the strikes briefly, even before a breath.
+        float effort=0, sustained=0;
+        float surge(float dt,float supply) noexcept {
+            effort+=dt*(supply>effort ? 3.7f : 16.f)*(supply-effort);
+            sustained+=dt*2.35f*(effort-sustained);
+            return ease((effort-.83f*sustained-.11f)/.32f);
+        }
+        bool striking=false;
+        float advance(float dt,float supply,float drift,float closure) noexcept {
+            if (striking) {
+                charge-=dt*(3.6f+12*closure+2*(1-supply));
+                if (charge<.14f || supply<.08f) striking=false;
+            } else {
+                charge+=dt*(9*supply-5*charge);
+                if (charge>.61f+.17f*drift) striking=true;
+            }
+            charge=std::clamp(charge,0.f,1.f);
+            activity+=dt*(striking ? 87.f : 51.f)*((striking ? 1.f : 0.f)-activity);
+            return activity;
+        }
+    } group;
+
     float carry=0, strain=0, linePower=0, accent=0, cooldown=0;
     void followEffort(float dt,float power,float drive,float attack,float release,
                       float bend,float gate,float age) noexcept {
@@ -119,6 +183,47 @@ struct Source {
         }
         accent*=1-dt*7;
     }
+
+    // A gain-independent measure of how concentrated the residual is
+    // around each closure. Do not follow individual samples into the mix.
+    float pulsePeak=0, pulsePower=0, pulseSpan=0, focus=.5f, lastCycle=0;
+    float expression=1;
+    void phrase(float dt,float e,float cycle,float gate,float bend,float release) noexcept {
+        if (cycle<lastCycle) {
+            float crest=pulsePeak*pulseSpan/(pulsePower+1.e-14f);
+            float confidence=gate*(1-bend);
+            float shape=.5f+confidence*(ease((crest-2)/9)-.5f);
+            focus+=std::min(.6f,dt*pulseSpan*31)*(shape-focus);
+            pulsePeak=pulsePower=pulseSpan=0;
+        }
+        lastCycle=cycle;
+        pulsePeak=std::max(pulsePeak,e*e);
+        pulsePower+=e*e;
+        pulseSpan+=1;
+        float target=(.72f+.24f*carry+.17f*focus+.16f*accent)*(1-.32f*release);
+        expression+=dt*42*(target-expression);
+    }
+
+    // Shape the excitation before the LPC lattice. Compare a centred
+    // residual with a short symmetric average so the emphasis is in phase.
+    static float sharpen(float e,float neighbours,float norm,float press,float slope) noexcept {
+        float contrast=e-neighbours;
+        float scaled=contrast/norm;
+        return slope*(.32f+2.35f*press)*contrast/std::sqrt(1+.12f*scaled*scaled);
+    }
+
+    // A broad tracking notch on the difference signal alone. Use a
+    // damped state-variable filter so the vowel can move continuously.
+    struct Carrier {
+        float low=0, band=0;
+        float remove(float x,float step,float amount) noexcept {
+            float g=3.14159265f*step;
+            float v=(band+g*(x-low))/(1+g*(1.3f+g));
+            low+=2*g*v;
+            band=2*v-band;
+            return x-1.3f*amount*v;
+        }
+    } protectG;
 
     struct Jet {
         float prev=1, mean=0, low=0, high=0;

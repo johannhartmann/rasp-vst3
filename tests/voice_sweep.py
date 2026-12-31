@@ -25,16 +25,42 @@ def db(value):
     return round(float(20*np.log10(max(1.e-10, value))), 3)
 
 
+def pitch_warnings(dry, signal, f0, pitch):
+    """Keep the original tracker warning, even when it bridges dry audio."""
+    cents = np.abs(1200*np.log2(np.maximum(pitch, 1)/np.maximum(f0, 1)))
+    voiced = f0 > 0
+    flagged = voiced & ((cents > 50) | (pitch == 0))
+
+    def longest(mask):
+        bounds = np.flatnonzero(np.diff(np.r_[False, mask, False]))
+        pairs = zip(bounds[::2], bounds[1::2])
+        return max(pairs, key=lambda pair: pair[1]-pair[0], default=(0, 0))
+
+    start, end = longest(flagged)
+    # Praat centres the pitch grid on the recording. Compare the actual
+    # host samples over 40 ms around each flagged centre before matching LUFS.
+    # A pitch path can stay on a lower octave between two short accents.
+    hop = RATE//100
+    first = (len(dry)-(len(f0)-1)*hop)//2
+    changed = np.zeros_like(flagged)
+    for i in np.flatnonzero(flagged):
+        centre = first+i*hop
+        span = slice(max(0, centre-2*hop), centre+2*hop)
+        changed[i] = not np.array_equal(dry[span].astype('f'), signal[span].astype('f'))
+    left, right = longest(changed)
+    count = int(voiced.sum())
+    return dict(within=round(100*(1-float(flagged.sum())/count), 2) if count else None,
+                lost=round(100*float(np.sum(voiced & (pitch == 0)))/count, 2) if count else None,
+                longest_ms=int(end-start)*10,
+                start_s=round((first+int(start)*hop)/RATE, 5) if end else None,
+                unchanged_ms=int(np.sum(~changed[start:end]))*10,
+                longest_changed_ms=int(right-left)*10)
+
+
 def screen(source, current):
     signal, level, peak, pitch = current
     dry, _, _, f0 = source
     delta = signal - dry
-    cents = np.abs(1200*np.log2(np.maximum(pitch, 1)/np.maximum(f0, 1)))
-    voiced = f0 > 0
-    flagged = voiced & ((cents > 50) | (pitch == 0))
-    boundaries = np.flatnonzero(np.diff(np.r_[False, flagged, False]))
-    runs = list(zip(boundaries[::2], boundaries[1::2]))
-    start, end = max(runs, key=lambda pair: pair[1]-pair[0], default=(0, 0))
 
     # Look for isolated sharp impulses added by processing. Use a 2 ms
     # neighbourhood to avoid calling continuous brightness a click.
@@ -50,9 +76,7 @@ def screen(source, current):
                 delta_db=db(rms(delta)/rms(dry)), high_delta_db=db(rms(sosfilt(HIGH, delta))/rms(dry)),
                 max_step_dbfs=db(changes.max()), step_s=round((int(changes.argmax())+1)/RATE, 5),
                 spikes=len(spikes), spike_s=round(int(spikes[0])/RATE, 5) if len(spikes) else None,
-                within=round(100*(1-float(flagged.sum())/voiced.sum()), 2),
-                lost=round(100*float(np.sum(voiced & (pitch == 0)))/voiced.sum(), 2),
-                longest_ms=int(end-start)*10, start_s=round(.02+int(start)*.01, 3))
+                **pitch_warnings(dry, signal, f0, pitch))
 
 
 def hot_input(source):

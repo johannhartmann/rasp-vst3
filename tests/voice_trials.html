@@ -16,6 +16,11 @@ section{display:flex;gap:1rem}label{flex:1}
 <form>
 <p>Listen in order to Dry, A and B. Replay as needed. Some pairs may be identical.</p>
 <audio controls></audio>
+<section>
+<button type="button" data-part="0">Dry</button>
+<button type="button" data-part="1">A</button>
+<button type="button" data-part="2">B</button>
+</section>
 <label>Which texture do you hear?
 <select name="texture" required>
 <option value="">Choose one</option><option>Unclear or absent</option>
@@ -38,12 +43,22 @@ section{display:flex;gap:1rem}label{flex:1}
 <button>Save and continue</button>
 </form>
 <a id="export" hidden>Download votes</a>
-<p id="done" hidden>Save the votes before opening key.json in this folder.</p>
+<p id="done" hidden>Download your votes and return the JSON file to the test organizer.</p>
 <script>
 const count = __COUNT__, session = '__SESSION__'
 const form = document.querySelector('form'), player = document.querySelector('audio')
 const link = document.querySelector('#export')
 let votes = []
+for (const button of form.querySelectorAll('[data-part]')) {
+  button.onclick = () => {
+    player.currentTime = Number(button.dataset.part) * player.duration / 3
+    player.play()
+  }
+}
+function enableReplay() {
+  for (const button of form.querySelectorAll('[data-part]')) button.disabled = !Number.isFinite(player.duration)
+}
+player.onloadedmetadata = enableReplay
 try { votes = JSON.parse(localStorage.getItem(session) || '[]') } catch { warn() }
 function warn() {
   document.querySelector('#heading').insertAdjacentHTML('beforebegin',
@@ -57,6 +72,7 @@ function next() {
   document.querySelector('#heading').textContent = done ? 'Listening complete' : 'Trial ' + trial + ' of ' + count
   player.pause()
   if (!done) player.src = 'trial-' + String(trial).padStart(3,'0') + '.wav'
+  enableReplay()
   if (votes.length) {
     link.hidden = false
     link.download = session + '.json'

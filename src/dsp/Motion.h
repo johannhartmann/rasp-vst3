@@ -10,21 +10,23 @@ namespace throat_riot {
 struct CreakAccent {
     float elapsed=.25f, recovery=0;
     bool armed=true;
+    float span=.112f;
     static float smooth(float x) noexcept {
         x=std::clamp(x,0.f,1.f);
         return x*x*(3-2*x);
     }
-    float next(float dt,float edge,bool voiced) noexcept {
+    float next(float dt,float edge,bool voiced,float duration=.112f) noexcept {
         elapsed=std::min(.25f,elapsed+dt);
         if (!voiced || edge<.12f) recovery=std::min(.1f,recovery+dt);
         else recovery=0;
         if (recovery>.033f) armed=true;
         if (armed && voiced && edge>.34f && elapsed>=.195f) {
             elapsed=0;
+            span=duration;
             armed=false;
         }
-        if (elapsed>=.112f) return 0;
-        return smooth(elapsed/.009f)*smooth((.112f-elapsed)/.064f);
+        if (elapsed>=span) return 0;
+        return smooth(elapsed/.009f)*smooth((span-elapsed)/(.064f+std::max(0.f,span-.112f)*.5f));
     }
 };
 
@@ -96,12 +98,14 @@ class MotionModel {
         Source source;
         uint32_t turbulence=0xcfe8e295u;
         float lastCycle=0;
+        float raspBody=0;
         float growlLow=0, constriction=0, pressure=0, contactLoad=0, engagement=0, recovery=0;
         bool engaged=false;
         float pulse = 0, age = 0, gap = 1;
         float f0 = 0, peak = 0, edge = 0, bend = 0, energy = 0;
         float bass = 0, presence = 0, sat = 0, rattleLow = 0;
         float bassP = 0, presenceP = 0;
+        float growlMid=0, growlBass=0, growlTone=0;
         float intensity=0, effort=0, interval=1;
         float closure=0, growlPower=0, raspPower=0, creakPower=0, rattlePower=0;
         bool hadRasp=false, hadGrowl=false, hadCreak=false, hadRattle=false;
@@ -161,7 +165,14 @@ public:
         float release=s((.94f-ratioPower)/.37f);
         float border=std::max({1-s(std::abs(h.age-.045f)/.071f),attack,release,.6f*h.bend});
         follow(h.edge,border,dt*70);
-        const float accentGate=h.contact.next(dt,h.edge,gate>.18f && h.age>0);
+        const bool catchVoice=model.contacts & Model::Catch;
+        float duration=catchVoice ? .104f+.046f*release+.023f*(1-drive)+.011f*h.bend : .112f;
+        // Ordinary vibrato can repeatedly cross the old edge threshold
+        // without a new syllable. Prefer a new attack or a deep release.
+        float evidence=catchVoice ? std::max({1-s(h.age/.16f),attack,
+                             s((.83f-ratioPower)/.37f),h.bend*.56f}) : 1;
+        const float accentGate=h.contact.next(dt,h.edge*(.26f+.74f*evidence),
+                                              gate>.18f && h.age>0,duration);
 
         auto noise = [&](Noise& n,float hz){return n.next(dt*hz,h.seed);};
         float w=noise(h.wide,24), b=noise(h.breath,5), fast=noise(h.fast,125);
@@ -172,6 +183,7 @@ public:
             source.followEffort(dt,slowPower,drive,attack,release,h.bend,gate,h.age);
             a=(.19f+.91f*source.strain)*(1-.41f*release);
         }
+        if (model.phrasing) source.phrase(dt,e,cycle,gate,h.bend,release);
         float autom = knob[Auto];
         float late = s((h.age-.065f)/.37f);
         float early = s(h.age/.14f)*(1-.55f*s((h.age-.35f)/.65f));
@@ -181,6 +193,10 @@ public:
         }
         activeRasp = knob[Rasp]*gate*(1-autom + autom*(.40f+.35f*late)*drive);
         activeGrowl = knob[Growl]*gate*(1-autom + autom*(.23f+.56f*early)*drive);
+        if (model.phrasing) {
+            activeRasp*=std::min(1.f,source.expression);
+            activeGrowl*=std::min(1.f,source.expression);
+        }
         // Shared pressure replenishes on loud vowels and falls after contacts.
         // Hysteresis allows a sustained note to alternate between rough and
         // almost clear passages without opening and closing a hard audio gate.
@@ -211,8 +227,10 @@ public:
         const bool creak=knob[Creaking]>0;
         bool moveTract=model.shift>0 || model.damping>0;
         if (moveTract && !rasp && !growl && (h.hadRasp || h.hadGrowl)) tract.clearColour();
-        if (!rasp && h.hadRasp) { h.rasp={}; source.rasp={}; h.raspPower=0; }
-        if (!growl && h.hadGrowl) { h.growl={}; source.growl={}; h.growlGrain={}; h.growlPower=h.growlLow=0; }
+        if (!rasp && h.hadRasp) { h.rasp={}; source.rasp={}; h.raspPower=h.raspBody=0; }
+        if (!growl && h.hadGrowl) h.growlMid=h.growlBass=h.growlTone=0;
+        if (!growl && h.hadGrowl && model.resonance) tract.clearBody();
+        if (!growl && h.hadGrowl) { h.growl={}; source.growl={}; source.protectG={}; h.growlGrain={}; h.growlPower=h.growlLow=0; }
         if (!creak && h.hadCreak) { h.creak={}; h.creakPower=h.recovery=0; }
         h.hadRasp=rasp;
         h.hadGrowl=growl;
@@ -232,14 +250,36 @@ public:
         };
         // Growl keeps its own grain filter independent of Rasp.
         float rd=0, gd=0;
+        // For dark vowels, form a sharper pulse from the *input* residual.
+        // Symmetric subtraction rejects the slowly varying flow. Reuse
+        // this excitation in each tract at the instant of contact.
+        float ridge=0;
+        if (model.contacts && (rasp || growl || creak || knob[Rattle]>0)) {
+            float norm=std::sqrt(source.power+1.e-14f);
+            auto pulse=[norm](float v) {
+                float u=1.84f*v/norm;
+                return norm*u/std::sqrt(1+u*u);
+            };
+            int span=std::min(delay,4);
+            ridge=pulse(e)-.5f*(pulse(residual.at(delay-span))+pulse(residual.at(delay+span)));
+        }
         if (growl && model.obstruct) {
             float aperture=1-(.52f+.36f*h.engagement+.08f*open)*closing;
             float friction=source.friction(model.air,aperture,gate);
             float lift=std::max(0.f,(aperture-source.growl.prev)/(dt*840));
             if (model.air==Model::Pulsed)
                 friction*=1+.62f*lift;
-            float jet=source.growl.change(aperture,e+warp(.105f*closing,1),e,source.flow,dt,
+            float curl=.105f*closing;
+            if (model.contacts & Model::Roll) {
+                // Recovery opens a short jet. Let the recovered excitation
+                // arrive slightly earlier than the obstructed part.
+                curl+=.036f*closing-.078f*lift;
+                friction*=1+.44f*lift;
+            }
+            float jet=source.growl.change(aperture,e+warp(curl,1),e,source.flow,dt,
                 1.12f*friction,turbulence,source.lowG,source.highG,.84f);
+            if (model.contacts & Model::Roll)
+                jet+=ridge*(.15f+.78f*lift-.47f*closing)*(.56f+.66f*source.strain);
             gd=h.growl.run(jet,k,source.guard,.72f,model.tilt ? .91f : .78f);
         } else if (growl) {
             rd=h.growlGrain.run(warp(.095f*rag+.071f*fleck,1+.69f*rag+.52f*fleck),k,cut,.68f);
@@ -267,9 +307,14 @@ public:
         float pos=cycle<.5f ? cycle : cycle-1;
         float flank=s((.48f-std::abs(pos))/.29f);
         float clarity=s((present/level-.20f)/.34f);
+        float dark=1-s((present/level-.15f)/.48f);
         float linear=core*(.55f*std::min(3.f,level/(present+.13f*level)));
         float edgeBite=model.direct==1 ? bite : linear+model.direct*(bite-linear);
         float edgeTwang=model.direct*twang;
+        if (model.contacts) {
+            source.contact.advance(cycle,.63f*source.strain+.37f*h.engagement,
+                                   .57f*h.pulses.gain+.73f*(h.pulses.depth-.57f)+.23f*w,f);
+        }
         if (model.memory) source.pulse(cycle,h.pulses.depth,h.pulses.gain,gate);
         float raspChange=0,creakChange=0;
         if (rasp) {
@@ -295,13 +340,32 @@ public:
             float delta;
             if (model.obstruct) {
                 float aperture=1-.91f*std::min(1.f,close);
-                float displaced=e+warp((offset-.67f*press*pos)*(1-.4f*high),1);
+                float skew=offset-.67f*press*pos;
+                float pinch=0;
+                if (model.contacts & Model::Grain) {
+                    const auto& c=source.contact;
+                    float burst=.34f+.52f*cluster+.36f*attack;
+                    float hit=burst*flank*(1-.28f*high);
+                    skew+=.16f*hit*c.offset;
+                    pinch=hit*(.86f*c.depth+.35f*c.rebound);
+                }
+                float displaced=e+warp(skew*(1-.4f*high),1);
                 float norm=std::sqrt(source.power+1.e-14f);
                 float u=displaced/norm;
                 float pressedPulse=displaced+press*(.48f*displaced+.31f*norm*u*u/(1+u*u));
                 delta=source.rasp.change(aperture,pressedPulse,e,source.flow,dt,
                     (2.44f-.94f*high)*source.friction(model.air,aperture,gate),turbulence,
                     source.lowR,source.highR,.92f-.32f*high);
+                if (model.excitationOnly) {
+                    // Tilt follows the attack of the closure. Its time
+                    // scale stays in milliseconds as the sung note moves.
+                    float nearby=.5f*(residual.at(delay-2)+residual.at(delay+2));
+                    float slope=model.sharpness*(.74f+.46f*source.strain+.22f*attack)
+                               *(1+.74f*(1-clarity));
+                    if (model.contacts & Model::Grain)
+                        delta+=ridge*(.24f+.91f*press+.85f*pinch)*(.59f+1.12f*dark);
+                    delta+=Source::sharpen(e,nearby,norm,press,slope*std::max(.1f,1+1.6f*pinch));
+                }
             } else {
                 float grainDepth=(.09f+.45f*cluster)*(.81f+.45f*open);
                 float gain=1+grainDepth*(grit+.38f*fleck)-1.32f*close+.51f*press*s(1-std::abs(pos)/.11f);
@@ -315,10 +379,22 @@ public:
             // Keep the correction local to Rasp, including when both knobs are on.
             float biteR=edgeBite+high*.24f*(bite-linear);
             float twangR=edgeTwang+high*.24f*twang;
-            raspChange=limitChange(contrast*strength*raspTension*((1.5f-.36f*front)*grain+(.14f+boost+.32f*grit+(.41f-.29f*high)*fast)*core
+            float texture=(1.5f-.36f*front)*grain;
+            if (model.excitationOnly) texture*=1+.32f*(1-clarity);
+            else texture=texture+(.14f+boost+.32f*grit+(.41f-.29f*high)*fast)*core
                                   +(.18f+.15f*front+.60f*press+.14f*grit)*biteR
-                                  +edgeDrive*(.27f+.56f*close+.45f*grit)*twangR),h.raspPower,
-                                  contrast*(.28f+.16f*contact+.04f*attack));
+                                  +edgeDrive*(.27f+.56f*close+.45f*grit)*twangR;
+            float punch=1;
+            if (model.contacts & Model::Grain) {
+                float bodyTone=follow(h.raspBody,texture,mid);
+                float edge=texture-bodyTone;
+                float bass=s((185-h.f0)/90)*(.44f+.56f*dark);
+                float support=bass*(1-.83f*release)*(.4f+.6f*source.carry);
+                texture+=support*(2.5f*edge-.31f*bodyTone);
+                punch=1.f+.49f*support+.2f*attack+.32f*dark;
+            }
+            raspChange=limitChange(punch*contrast*strength*raspTension*texture,h.raspPower,
+                                  punch*contrast*(.28f+.16f*contact+.04f*attack));
         }
         if (creak) {
             float pulse=(.38f*h.pulses.gain+1.12f*(h.pulses.depth-.57f))*flank;
@@ -329,13 +405,26 @@ public:
             // original vowel timing before the accent is over.
             float lag=accentGate*(.08f+.19f*release+.18f*squeeze)*std::min(1.f,245/f);
             float shift=h.pulses.shift*flank*(.71f+.43f*open)-.23f*pulse*pos*1000/f+lag;
+            if (catchVoice) {
+                // Emphasize the first contact in a group and let the next
+                // one miss part of the opening. Keep the centre of the
+                // vowel in place across successive groups.
+                float pair=.32f*h.pulses.gain+.54f*source.contact.depth;
+                pulse=.56f*pulse+.44f*flank*pair;
+                shift=.74f*shift+flank*(.66f*source.contact.offset+.075f*release);
+            }
             float delta=warp(shift,1+.92f*pulse-.32f*squeeze);
-            float cd=h.creak.run(delta,k,cut,.88f);
+            if (catchVoice)
+                delta+=ridge*(.24f+.96f*pulse-.67f*squeeze)*(.56f+1.16f*dark);
+            float cd=h.creak.run(delta,k,cut,catchVoice ? 1.f : .88f);
             float change=(.62f+.25f*h.edge+.10f*release+.23f*s(h.pressure))*((1.05f+.3f*open)*cd+pulse*(.09f*x+.92f*core)
                         +(.23f+.74f*std::max(0.f,pulse)-1.36f*squeeze)*bite
                         -(.58f+.54f*front)*squeeze*core
                         +(.42f+1.15f*pulse)*twang);
-            creakChange=accentGate*limitChange(change,h.creakPower,.295f+.17f*clarity+.04f*release);
+            if (catchVoice) change=.48f*change+(.58f+.4f*release)*cd+.42f*pulse*core;
+            float grip=catchVoice ? 1.f+.12f*release+.23f*dark+.24f*(1-source.carry)
+                                 -.32f*source.carry*s((h.age-.105f)/.22f)*(1-attack) : 1;
+            creakChange=grip*accentGate*limitChange(change,h.creakPower,.295f+.17f*clarity+.04f*release);
         }
 
         // Rattle has its own connected-vowel envelope and two time scales.
@@ -347,7 +436,31 @@ public:
         // main contact rate below that lock and vary the opening per hit.
         // Update the interval while the tract is open, away from the
         // contact at phase zero. A deep hit allows more time for recovery.
-        float speed=std::min(rate,(.30f+.04f*drift+.02f*w)*h.f0);
+        const bool chatter=(model.contacts & Model::Chatter) && knob[Rattle]>0;
+        float character=knob[Character];
+        float group=0, surge=0;
+        const float striking=(model.contacts & Model::Surge) ? character : 0;
+        float ceiling=.30f+.04f*drift+.02f*w;
+        if (chatter) {
+            if (!h.hadRattle) source.group={};
+            float supply=gate*(.4f*source.strain+.36f*h.effort+.24f*drive);
+            group=source.group.advance(dt,supply,drift,h.closure);
+            // Fast opening at the beginning of a burst, slowing as the
+            // stored energy is depleted. Keep clear of the half-rate lock.
+            rate+=6.f+character*(19*source.group.charge-12*group+7*attack);
+            ceiling+=.036f+character*(.051f*source.group.charge-.039f*group);
+            if (model.contacts & Model::Surge) {
+                float push=gate*drive*(1-.59f*h.bend)*(1-.68f*release);
+                surge=source.group.surge(dt,push);
+                float support=surge*(.56f+.44f*source.strain);
+                float descent=std::min(1.f,1.47f*source.group.sustained);
+                // Approach the faster rate only on an accent. Limit the
+                // nominal rate below one third of the tracked lead there.
+                rate+=striking*support*(88.f-26.f*descent+15*drift+6*w-rate);
+                ceiling+=striking*surge*(.268f+.022f*drift-ceiling);
+            }
+        }
+        float speed=std::min(rate,ceiling*h.f0);
         h.pulse+=dt*speed/h.interval;
         if (h.pulse>=.5f) {
             h.pulse-=1;
@@ -373,16 +486,22 @@ public:
             // holds for longer and the rebound excites a different band.
             float gap=.65f-.41f*beat-.15f*drive+.21f*w+.29f*grain;
             float contact=s((std::cos(p+.17f*grain)+.085f*fast-gap)/1.14f);
+            if (chatter) {
+                contact*=(.56f+.42f*beat+.15f*attack)*(1+character*(.83f*group-.43f));
+                contact=std::min(1.f,contact);
+            }
             float slope=h.hadRattle ? (contact-h.closure)/(dt*1200) : 0;
             h.closure=contact;
             float hit=std::max(0.f,slope), lift=std::max(0.f,-slope);
             // A partial obstruction changes the timing and amplitude of the
             // excitation. The rebound goes through the same vowel as the lead.
-            float character=knob[Character];
             float catchDepth=contact*(.89f+.35f*character+.24f*beat);
             float timing=.10f*catchDepth+.09f*hit-.15f*lift+.023f*flutter;
             float gain=1-.78f*catchDepth+.78f*lift+.14f*grain+.17f*flutter;
-            float voice=h.rattle.run(warp(timing,gain),k,cut,.97f);
+            float excitation=warp(timing,gain);
+            if (model.contacts & Model::Chatter)
+                excitation+=ridge*(1.68f*lift+.37f*contact-.6f*hit)*(.34f+1.55f*dark);
+            float voice=h.rattle.run(excitation,k,cut,.97f);
             float bass=follow(h.bass,x,low);
             float bassRatio=std::sqrt(follow(h.bassP,bass*bass,energySpeed))/level;
             float protect=1-.29f*s((bassRatio-.12f)/.24f);
@@ -400,7 +519,10 @@ public:
                       +air*(2.36f*opening-.8f*contact-.53f*hit);
             // Resonant low vowels otherwise turn the rebounds into a second
             // low note. Let the attack ride the upper partials instead.
-            float brush=voice-.69f*follow(h.rattleLow,voice,mid);
+            // Sparse upper notes need less movement in the carrier.
+            // Transfer the contact to the high part of the same vowel.
+            float sparse=chatter ? s((h.f0-185)/145)*(1-.42f*clarity) : 0;
+            float brush=voice-(.69f+.31f*sparse)*follow(h.rattleLow,voice,mid);
             // Rattle and Growl can reinforce one low beat. Crossfade the
             // low part of the rebound out when Growl already supplies it.
             float overlap=activeGrowl*knob[Rattle];
@@ -409,7 +531,26 @@ public:
                           +(1.65f+1.72f*character)*ring
                           +edgeDrive*(.72f+.94f*character)*(opening+.14f*grain-.37f*contact)*twang;
             float pressure=(.26f+.62f*beat+.18f*drive+.31f*tension)*(1.43f-.49f*clarity);
-            rattle=limitChange(2.08f*h.intensity*movement*protect*pressure,h.rattlePower,
+            float emphasis=1;
+            if (model.contacts & Model::Chatter) {
+                // A short high-band rebound follows the catch. It is
+                // strongest when the singer leans into the vowel.
+                float rebound=lift+.22f*opening-.38f*hit;
+                movement+=rebound*((2.6f+1.8f*character)*air+1.54f*ring)
+                         +(.25f+.2f*character)*contact*flutter*core;
+                float grouped=1+character*(.75f*group-.45f);
+                float relief=1-.14f*sparse*s((knob[Rattle]-.48f)/.52f);
+                // Match the broad level range of the original control.
+                // Keep the modulation contrast between the two characters.
+                emphasis=(.64f+.31f*beat+.13f*dark+.08f*character)
+                         *grouped*(1-.32f*h.bend)*relief;
+                if (striking>0) {
+                    float reboundGain=striking*surge*(1-.55f*h.bend);
+                    movement+=reboundGain*(lift-.79f*contact)*(.88f*core+.09f*x+1.36f*air);
+                    emphasis*=1+striking*(-.21f+(.51f-.19f*dark-.16f*knob[Rattle]*sparse)*surge);
+                }
+            }
+            rattle=emphasis*limitChange(2.08f*h.intensity*movement*protect*pressure,h.rattlePower,
                                (.15f+.268f*beat)*(.77f+.22f*character));
         }
         h.hadRattle=knob[Rattle]>0;
@@ -430,8 +571,42 @@ public:
             float change=rolling*(throat+.26f*roll*core)+(.23f+.18f*highNote)*rd
                          +(.14f+.16f*front+.25f*roll)*edgeBite
                          +edgeDrive*(.33f+.74f*roll+.13f*grit)*edgeTwang;
+            // The input and obstruction excite the same shifted formants.
+            // Confidence falls with sparse harmonics or unstable estimates.
+            if (model.resonance) {
+                float depth=.025f+.028f*open;
+                float support=.45f*h.engagement+.55f*source.carry;
+                change+=2.6f*tract.growlBody(x+rolling*throat,depth,support,
+                                           gate*(1-h.bend),h.f0);
+            }
             // On a stable vowel, relax the heaviest closures after the attack.
             float relief=model.obstruct ? 1-.17f*source.clock.fatigue*s((activeGrowl-.65f)/.5f) : 1;
+            if (model.contacts & Model::Roll) {
+                change+=.42f*roll*core*source.strain;
+                relief*=1.f+.29f*source.accent+.19f*attack+.27f*dark
+                            -.105f*source.clock.fatigue*activeGrowl;
+            }
+            // Reinforce the midrange of the vowel while rolling off the
+            // top of the obstruction. The lead bypasses both filters.
+            if (model.contacts & Model::Warm) {
+                float vowel=follow(h.growlMid,x,mid);
+                float bodyTone=vowel-follow(h.growlBass,vowel,low);
+                float round=follow(h.growlTone,change,mid);
+                float shade=.74f*bodyTone-.57f*(x-vowel);
+                change=(.32f+.68f*source.strain)*shade+(1.33f-.53f*dark)*round+.22f*change;
+            }
+            if (model.protect>0) {
+                float amount=model.protect*(.45f+.55f*highNote);
+                float bodyTone=source.protectG.remove(change,dt*h.f0,amount);
+                change=bodyTone*(1+.42f*amount*(1-clarity));
+            }
+            // On higher notes let the vowel share the pulse with the upper
+            // harmonics. Leave the low register alone near the third-period lock.
+            if (model.contacts & Model::Balance) {
+                float blend=s((h.f0/model.freeHz-3.f)/1.15f);
+                float bodyPulse=roll*(.44f+.19f*source.strain)*(.79f*h.presence+.21f*x);
+                change+=blend*(bodyPulse-.47f*change);
+            }
             growlChange=relief*limitChange(a*tension*change,h.growlPower,(.21f+.169f*h.engagement)*(1-.2f*highNote));
         }
         // Two obstructions draw on the same excitation. Budget contacts

@@ -47,6 +47,17 @@ int main(int argc,char** argv) {
         std::string flag(argv[i]);
         if (flag=="wide") wide=true;
         else if (flag=="model") m=Model::candidate();
+        else if (flag.find("protect=")==0) m.protect=std::stof(flag.substr(8));
+        else if (flag=="balance") m.contacts|=Model::Balance;
+        else if (flag=="warm") m.contacts|=Model::Warm;
+        else if (flag=="surge") m.contacts|=Model::Surge;
+        else if (flag=="v3") m=Model::third();
+        else if (flag.find("contacts=")==0) m.contacts=std::stoul(flag.substr(9));
+        else if (flag=="v2") m=Model::previous();
+        else if (flag=="excite") m.excitationOnly=true;
+        else if (flag=="phrase") m.phrasing=true;
+        else if (flag=="body") m.resonance=true;
+        else if (flag.find("sharp=")==0) m.sharpness=std::stof(flag.substr(6));
         else if (flag=="previous-rasp") m.connected=false;
         else if (flag=="align") m.align=true;
         else if (flag=="obstruct") m.obstruct=true;

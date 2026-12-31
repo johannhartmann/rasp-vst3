@@ -46,6 +46,31 @@ int main() {
         REQUIRE(std::abs(tract.colour(.3f,.06f,.22f,1,1,1,1,156))<1);
     tract.clearColour();
     REQUIRE(tract.colour(0,.06f,.22f,1,1,1,1,156)==0);
+    for (int i=0;i<8000;++i) {
+        float x=.2f*std::cos(.14f*i);
+        REQUIRE(tract.growlBody(x,.05f,1,1,520)==0);
+    }
+    for (int i=0;i<8000;++i) {
+        float x=.2f*std::cos(.14f*i);
+        REQUIRE(std::abs(tract.growlBody(x,.05f,1,1,155))<1);
+    }
+    auto moved=tract.resonances();
+    REQUIRE(moved[2]<moved[0] && moved[3]<moved[1]);
+    tract.clearBody();
+    REQUIRE(tract.growlBody(0,.05f,1,1,155)==0);
+    Source strong, soft;
+    for (int i=0;i<12000;++i) {
+        float e=i%120==0 ? .9f : .03f;
+        strong.phrase(1.f/24000,e,(i%120)/120.f,1,0,0);
+        soft.phrase(1.f/24000,e*.05f,(i%120)/120.f,1,0,0);
+    }
+    REQUIRE(strong.focus>.95f && std::abs(strong.focus-soft.focus)<1.e-5f);
+    float held=strong.expression;
+    for (int i=0;i<2400;++i) strong.phrase(1.f/24000,0,(i%120)/120.f,0,0,1);
+    REQUIRE(strong.expression<held && strong.expression>0);
+    REQUIRE(Source::sharpen(.1f,.1f,.2f,1,1)==0);
+    REQUIRE(Source::sharpen(.1f,-.2f,.2f,1,1)==-Source::sharpen(-.1f,.2f,.2f,1,1));
+
     ThroatRiotDSP dsp;
     Values off{}, full{1,1,1,1,1,1};
     for (int rate : {8000,17999,18000,32000,35999,44100,48000,96000,192000,384000}) {
@@ -86,6 +111,93 @@ int main() {
         }
         REQUIRE(v[Rasp]>0 ? difference>1 : difference==0);
     }
+    // Each contact model must work independently. Rasp has no direct
+    // post-filter path. Neither Rattle character depends on another knob.
+    for (auto v : {Values{1},Values{0,1},Values{0,0,1},Values{0,0,0,1},Values{0,0,0,1,1}}) {
+        auto compare=Model::third();
+        compare.contacts=v[Rasp] ? Model::Grain : v[Growl] ? Model::Roll :
+                         v[Creaking] ? Model::Catch : Model::Chatter;
+        if (v[Rasp]) compare.direct=0;
+        if (v[Growl]) compare.protect=Model::candidate().protect;
+        positive.prepare(48000,Model::candidate());
+        negative.prepare(48000,compare);
+        for (int i=0;i<24000;++i) {
+            float x=.19f*std::cos(.021f*i)+.11f*std::cos(.042f*i);
+            REQUIRE(positive.process(x,v)==negative.process(x,v));
+        }
+    }
+    // At the carrier the tracking filter removes most of the added
+    // signal, but keeps much more of a high partial.
+    for (float f : {105.f, 235.f, 375.f}) {
+        for (int partial : {1, 5}) {
+            Source::Carrier filter;
+            double power=0, input=0;
+            for (int i=0;i<12000;++i) {
+                float x=std::sin(6.2831853f*f*partial*i/24000);
+                float y=filter.remove(x,f/24000,.82f);
+                if (i>=2400) {
+                    power+=y*y;
+                    input+=x*x;
+                }
+            }
+            REQUIRE(partial==1 ? power<.05*input : power>.85*input);
+        }
+    }
+    Source::Contact contact;
+    for (int i=0;i<1000;++i) {
+        contact.advance(.1f,0,0,180);
+        contact.advance(.51f,(i%100)*.01f,std::sin(.13f*i),80.f+i%480);
+        auto firstDepth=contact.depth;
+        REQUIRE(std::abs(firstDepth)<=.521f && std::abs(contact.offset)<=.161f);
+        contact.advance(.9f,1,1,190);
+        REQUIRE(contact.depth==firstDepth);
+    }
+    // A held vowel must allow new groups with quiet gaps in between.
+    // The energy reservoir and activity must decay without more input.
+    for (int rate : {12000,22050,24000,32000}) {
+        Source::RattleGroup group;
+        int starts=0, gaps=0;
+        for (int i=0;i<2*rate;++i) {
+            bool prev=group.striking;
+            float activity=group.advance(1.f/rate,i<rate ? .8f : 0.f,0,.2f);
+            REQUIRE(activity>=0 && activity<=1 && group.charge>=0 && group.charge<=1);
+            if (!prev && group.striking) ++starts;
+            if (i<rate && activity<.1f) ++gaps;
+        }
+        REQUIRE(starts>=3 && starts<=10 && gaps>rate/10);
+        REQUIRE(group.activity<.0001f && group.charge<.01f);
+    }
+    // A held vowel gives one rate surge, then settles until the next push.
+    for (int rate : {12000,22050,24000,32000}) {
+        Source::RattleGroup group;
+        float peak=0;
+        for (int i=0;i<3*rate;++i) {
+            float amount=group.surge(1.f/rate,i<2*rate ? 1.f : 0.f);
+            REQUIRE(amount>=0 && amount<=1);
+            peak=std::max(peak,amount);
+            if (i>rate*19/10) REQUIRE(amount<.18f);
+        }
+        REQUIRE(peak>.9f && group.effort<.001f);
+    }
+    auto checkVariant=[&](unsigned flag,Values v,bool changed) {
+        auto trial=Model::candidate();
+        trial.contacts|=flag;
+        positive.prepare(48000,Model::candidate());
+        negative.prepare(48000,trial);
+        double difference=0;
+        for (int i=0;i<48000;++i) {
+            float x=.19f*std::cos(.031f*i)+.11f*std::cos(.062f*i);
+            difference+=std::abs(positive.process(x,v)-negative.process(x,v));
+        }
+        REQUIRE(changed ? difference>1 : difference==0);
+    };
+    checkVariant(Model::Surge,{0,0,0,1},false);
+    checkVariant(Model::Surge,{0,0,0,1,1},true);
+    checkVariant(Model::Surge,{.3f,.4f,.5f},false);
+    checkVariant(Model::Warm,{0,1},true);
+    checkVariant(Model::Warm,{.3f,0,.4f,.5f,1},false);
+    checkVariant(Model::Balance,{0,1},true);
+    checkVariant(Model::Balance,{.3f,0,.4f,.5f,1},false);
     Model model=Model::candidate();
     model.shift=.06f;
     model.tilt=true;

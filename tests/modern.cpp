@@ -126,6 +126,10 @@ static int benchmark(bool realtime) {
     ThroatRiotDSP dsp;
     dsp.prepare(48000);
 #ifdef _WIN32
+    // Thread cycles exclude time spent off CPU. Compare long callbacks
+    // with the normal distribution, never convert cycles to wall time.
+    std::vector<ULONG64> cycles(blocks);
+    HANDLE thread=GetCurrentThread();
     DWORD task=0;
     HANDLE mmcss=realtime?AvSetMmThreadCharacteristicsW(L"Pro Audio",&task):nullptr;
     HANDLE timer=realtime?CreateWaitableTimerExW(nullptr,nullptr,2,TIMER_ALL_ACCESS):nullptr;
@@ -137,6 +141,10 @@ static int benchmark(bool realtime) {
         const float amount=float(j%100)/100;
         Values v{amount,1-amount,amount,.9f,float((j/41)%2),.75f};
         const auto before=allocations;
+#ifdef _WIN32
+        ULONG64 first=0, last=0;
+        if (realtime) require(QueryThreadCycleTime(thread,&first)!=0);
+#endif
         auto t=Clock::now();
         for (int i=0;i<64;++i) {
             float y=dsp.process(input[(j*64+i)%4800],v);
@@ -144,6 +152,12 @@ static int benchmark(bool realtime) {
             peak=std::max(peak,std::abs(y));
         }
         auto end=Clock::now();
+#ifdef _WIN32
+        if (realtime) {
+            require(QueryThreadCycleTime(thread,&last)!=0);
+            cycles[j]=last-first;
+        }
+#endif
         require(before==allocations);
         times[j]=std::chrono::duration<double,std::micro>(end-t).count();
         overruns+=times[j]>1.e6/750;
@@ -164,6 +178,16 @@ static int benchmark(bool realtime) {
 #ifdef _WIN32
     if (mmcss) AvRevertMmThreadCharacteristics(mmcss);
     if (timer) CloseHandle(timer);
+    if (realtime) {
+        auto sorted=cycles;
+        std::sort(sorted.begin(),sorted.end());
+        auto tail=sorted[blocks*999/1000];
+        unsigned typical=0;
+        for (int i=0;i<blocks;++i)
+            if (times[i]>1.e6/750 && cycles[i]<=tail) ++typical;
+        std::cout << "cycles_p50=" << sorted[blocks/2] << " cycles_p999=" << tail
+                  << " overrun_cycles_le_p999=" << typical << " ";
+    }
     std::cout << "mmcss=" << (mmcss!=nullptr) << " high_res=" << (timer!=nullptr) << " ";
 #endif
     std::sort(times.begin(),times.end());
