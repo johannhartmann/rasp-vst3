@@ -62,8 +62,9 @@ def reference(voice, values):
     return render(LAB / manifest.get("bundle", "throat-riot.vst3"), dry[voice][0], values, manifest["reference"])
 
 
-def prepare(bundle, host):
-    global manifest, dry, presets, current
+def prepare(bundle, host, version=vst.VERSION):
+    global manifest, dry, presets, current, current_version
+    current_version = version
     current = bundle.resolve()
     vst.HOST = host.resolve()
     manifest = json.loads((LAB / "manifest.json").read_text(encoding="utf-8"))
@@ -91,7 +92,7 @@ def run(voice, values):
         raise ValueError("Unknown voice")
     values = validate(values)
     baseline, old = reference(voice, values)
-    candidate, new = render(current, dry[voice][0], values, vst.VERSION)
+    candidate, new = render(current, dry[voice][0], values, current_version)
     clips = {"Dry": dry[voice], "Baseline": baseline, "Current": candidate}
     key = next((k for k, v in presets[voice].items() if v == values), None)
     if key:
@@ -228,6 +229,7 @@ def main():
     parser.add_argument("--bundle", type=Path, default=ROOT / "build/riot/bin/throat-riot.vst3")
     parser.add_argument("--host", type=Path, default=LAB / "throat-riot-host.exe")
     parser.add_argument("--port", type=int, default=8769)
+    parser.add_argument("--version", default=vst.VERSION, help="Expected version of an archived candidate bundle")
     parser.add_argument("--open", action="store_true")
     parser.add_argument("--stop", action="store_true")
     parser.add_argument("--batch", action="store_true")
@@ -249,7 +251,7 @@ def main():
         return
     if not (LAB / "manifest.json").exists():
         parser.error("Missing local Omnivocal fixtures. See docs/voice-lab.md.")
-    prepare(args.bundle, args.host)
+    prepare(args.bundle, args.host, args.version)
     if args.case and not set(args.case) <= set(presets["Reeve"]):
         parser.error("Use " + ", ".join(presets["Reeve"]))
     if args.batch or args.check or args.out or args.voice or args.case or args.controls:

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Throat Riot | Blind listening</title>
+<style>
+body{color:#f3ede3;background:#181919;font:17px/1.5 system-ui;margin:6vh auto;padding:0 6vw;max-width:38rem}
+h1{line-height:1.15;font-size:2rem;margin:.5rem 0}
+small,a{color:#fcb06a}audio,input,select,button{box-sizing:border-box;width:100%;margin:.45rem 0 1rem}
+input,select,button{font:inherit;background:#262829;color:inherit;border:1px solid #676866;padding:.5rem;border-radius:.35rem}
+button{color:#171717;background:#fcb06a;font-weight:bold;cursor:pointer}
+section{display:flex;gap:1rem}label{flex:1}
+</style>
+<small>THROAT RIOT　 /　 BLIND LISTENING</small>
+<h1 id="heading"></h1>
+<form>
+<p>Listen in order to Dry, A and B. Replay as needed. Some pairs may be identical.</p>
+<audio controls></audio>
+<label>Which texture do you hear?
+<select name="texture" required>
+<option value="">Choose one</option><option>Unclear or absent</option>
+<option>Rasp</option><option>Growl</option><option>Creaking</option>
+<option>Melodic Rattle</option><option>Striking Rattle</option>
+</select></label>
+<section>
+<label>A intensity<input name="strengthA" required type="number" min="0" max="10"></label>
+<label>B intensity<input name="strengthB" required type="number" min="0" max="10"></label>
+</section>
+<section>
+<label>A authenticity<input name="scoreA" required type="number" min="0" max="10"></label>
+<label>B authenticity<input name="scoreB" required type="number" min="0" max="10"></label>
+</section>
+<small>Use 0–10. A 7 works in a mix. A 9 sounds convincing throughout in solo.</small>
+<label><select aria-label="Preference" name="preference" required>
+<option value="">Which sounds more human?</option><option>A</option><option>B</option><option>Tie</option>
+</select></label>
+<label>Defect and time within the excerpt<input name="notes" placeholder="Optional"></label>
+<button>Save and continue</button>
+</form>
+<a id="export" hidden>Download votes</a>
+<p id="done" hidden>Save the votes before opening key.json in this folder.</p>
+<script>
+const count = __COUNT__, session = '__SESSION__'
+const form = document.querySelector('form'), player = document.querySelector('audio')
+const link = document.querySelector('#export')
+let votes = []
+try { votes = JSON.parse(localStorage.getItem(session) || '[]') } catch { warn() }
+function warn() {
+  document.querySelector('#heading').insertAdjacentHTML('beforebegin',
+    '<p id="warning">Storage unavailable. Download your votes before leaving this page.</p>')
+}
+function next() {
+  const trial = votes.length + 1
+  const done = trial > count
+  form.hidden = done
+  document.querySelector('#done').hidden = !done
+  document.querySelector('#heading').textContent = done ? 'Listening complete' : 'Trial ' + trial + ' of ' + count
+  player.pause()
+  if (!done) player.src = 'trial-' + String(trial).padStart(3,'0') + '.wav'
+  if (votes.length) {
+    link.hidden = false
+    link.download = session + '.json'
+    link.href = 'data:application/json;charset=utf-8,' + encodeURIComponent(JSON.stringify({session,votes},null,2))
+  }
+}
+form.onsubmit = event => {
+  event.preventDefault()
+  const vote = {trial:votes.length + 1, ...Object.fromEntries(new FormData(form))}
+  votes.push(vote)
+  try { localStorage.setItem(session, JSON.stringify(votes)) }
+  catch { if (!document.querySelector('#warning')) warn() }
+  form.reset()
+  next()
+}
+next()
+</script>
+</html>

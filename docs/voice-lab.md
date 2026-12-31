@@ -13,6 +13,29 @@ The renderer feeds the original mono Float32 signal at 48 kHz into a fresh nativ
 
 The orange markers show where Praat loses a voiced frame or moves more than 50 cents from the dry estimate. The percentage covers voiced frames of the full dry phrase in 10 ms steps. A subharmonic can confuse the tracker even when the lead note is audible.
 
+## Blind listening with private human vocals
+
+Use a new folder for each run. The two bundles must have distinct version numbers. The local baseline is 0.9.10. The normal lab shows versions and measurements, so close it during a blind trial.
+
+```powershell
+.\.venv-research\Scripts\python.exe tests\voice_trials.py examples\input\ahh.wav --out build\voice-lab\blind-ah --start 0.1 --seconds 2 --bundle local\omnivocal\0.9.11\throat-riot.vst3 --version 0.9.11
+Start-Process build\voice-lab\blind-ah\index.html
+```
+
+The example uses a private candidate on the development machine. For another build, set the bundle and version accordingly. Omit both options to use a new source build. To audition the archived experiment in the interactive lab, run `.\voice-lab.cmd --bundle local\omnivocal\0.9.11\throat-riot.vst3 --version 0.9.11 --port 8770 --open`.
+
+Pass one or more mono 48 kHz WAV files. Each input is processed at 50, 75 and 100% with Auto off for Rasp, Growl, Creaking and both Rattle characters. Repeat `--effect growl` or `--depth 75` with different values to select a subset. Excerpts start at `--start` seconds and stop after `--seconds` or the end of the file. Full phrases share a common loudness target with peak headroom. This does not equalize the perceived amount of roughness.
+
+In the generated page each file plays dry, A and B. Use headphones at a fixed listening level. Replay as needed and vote before checking any other files. The browser saves progress locally on this device. Download the votes before clearing site data or moving the folder. Match the `trial` numbers to `key.json` after voting. The key includes the seed, A/B assignments, source hashes and hidden repeat and identical trials. Check identical pairs for false preferences and repeats for consistent ratings. Exclude both controls from the primary comparison. Keep the entire folder and vote export private.
+
+The numbered folders contain the matched full phrases as `D.wav`, `0.wav` and `1.wav` for dry, reference and current. `screen.csv` holds technical measurements of the unadjusted renders. Check the [listening protocol](../research/AUTHENTICITY_PLAN.md) before interpreting results.
+
+To score a complete vote export, use the same output folder and the downloaded JSON file. The report checks that the file belongs to this session. It displays the labels and preferences on repeats, then the identification counts, raw medians and preferences on pairs rated equally strong. A high score on an incorrectly identified effect still fails the listening protocol.
+
+```powershell
+.\.venv-research\Scripts\python.exe tests\voice_trials.py --out build\voice-lab\blind-ah --score PATH_TO_VOTES.json
+```
+
 ## Batch tests
 
 ```powershell
@@ -42,6 +65,8 @@ For a faster check or an expanded headroom test run either command from the repo
 - `within` measures pitch tracker agreement as on the page. `longest_ms` and `start_s` locate the longest disagreement. `delta_db` and `high_delta_db` measure the difference relative to dry RMS, respectively full band and high-passed at 8 kHz.
 
 ### 0.9.10 listening notes
+
+**Historical composite scores.** The totals below have been withdrawn as estimates of authenticity. They combine technical and listening criteria at selected settings. They do not establish that the effect is identifiable or sounds like a human singer in solo.
 
 Choose **natural** in the settings menu to isolate a texture. Switch between **1** (dry), **2** (0.9.9) and **3** (0.9.10). The **test** entries still recall the higher settings from 0.9.9. The 0–100% control range is unchanged.
 
@@ -121,6 +146,6 @@ With −3 dBFS input peaks the first measured overshoots in 5% steps occurred at
 
 ## Local files
 
-Keep `local/omnivocal/` outside version control and release packages. This PC holds nine-second Reeve and Sophie prints from Omnivocal Pro, the x64 SDK test host, Cubase renders and a SHA-256 manifest. The manifest's optional `bundle` field points to the pinned 0.9.9 VST3. Without that field the lab uses `throat-riot.vst3` in the fixture root, where the 0.9.7 baseline is archived on this PC. The test voices are synthetic. For a human listening check, use the [separate protocol](../CONTRIBUTING.md#listening).
+Keep `local/omnivocal/` outside version control and release packages. This PC holds nine-second Reeve and Sophie prints from Omnivocal Pro, the x64 SDK test host, Cubase renders and a SHA-256 manifest. The manifest's optional `bundle` field points to the pinned 0.9.10 VST3. Without that field the lab uses `throat-riot.vst3` in the fixture root, where the 0.9.7 baseline is archived on this PC. The test voices are synthetic. For a human listening check, use the [separate protocol](../CONTRIBUTING.md#listening).
 
 The lab expects this private fixture directory. Back it up separately from disposable build outputs. On another machine provide the local files, a matching host and bundle, and install the dependencies in `research/requirements-analysis.txt` plus `praat-parselmouth==0.4.7`. Run `python tests/voice_lab.py --bundle PATH --host PATH` for other native builds. Use a matching architecture. The Windows launcher defaults to `.venv-research` and `build/riot/bin/throat-riot.vst3`. The build shortcut expects that existing CMake tree and either the local compiler wrapper or a developer shell.

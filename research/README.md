@@ -1,5 +1,7 @@
 # Vocal roughness research
 
+The [authenticity plan](AUTHENTICITY_PLAN.md) starts with a direct comparison of fixed, hand-shaped and automatic accents on the same vocal.
+
 [Voice-driven Auto](AUTO_ACCENTS.md) connects performance examples to the live control curves and tests a detector for renewed emphasis on held vowels.
 
 The [offline physical-model experiments](physical/README.md) separate Rasp and Growl and add pulsed Creaking and grouped Rattle. The listening page compares the previous and new versions on six level-matched recordings. The tests use the included Ah vowel. You can also render your own vocal tracks.
