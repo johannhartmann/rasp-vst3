@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tag", help="Require a matching vMAJOR.MINOR.PATCH tag")
+    parser.add_argument("--version", action="store_true", help="Print the validated version only")
     args = parser.parse_args()
     cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
     match = re.search(r"^project\(throat-riot VERSION (\d+\.\d+\.\d+)\b", cmake, re.M)
@@ -24,7 +25,7 @@ def main():
     notes = section[1].partition("\n")[2].strip()
     if not notes:
         parser.error("Empty release notes")
-    print(notes)
+    print(version if args.version else notes)
 
 
 if __name__ == "__main__":

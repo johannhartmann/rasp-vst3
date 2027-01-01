@@ -4,6 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 import re
 import shutil
+import subprocess
 from windows_signing import options, signing_options, sign_module
 from zipfile import ZipFile, ZIP_DEFLATED
 from check_pe import verify
@@ -16,11 +17,15 @@ parser.add_argument('x64',type=Path)
 parser.add_argument('--arm64',type=Path)
 parser.add_argument('--arm64ec',type=Path)
 parser.add_argument('--out',type=Path,required=True,help='New output directory')
+parser.add_argument('--installer', type=Path, metavar='MAKENSIS',
+                    help='Also build a Windows setup executable with NSIS 3')
 options(parser)
 args = parser.parse_args()
 arches={'x86_64':args.x64,'arm64':args.arm64,'arm64ec':args.arm64ec}
 if bool(args.arm64)!=bool(args.arm64ec):
     parser.error('Supply both Arm architectures together')
+if args.installer and not args.arm64:
+    parser.error('The installer requires all three Windows architectures')
 try:
     signing = signing_options(args)
 except (ValueError,OSError) as exc:
@@ -81,3 +86,16 @@ with ZipFile(archive) as z:
 digest = sha256(archive.read_bytes()).hexdigest()
 (args.out/'SHA256SUMS').write_text(f'{digest}  {archive.name}\n')
 print(digest,archive)
+
+if args.installer:
+    dest = args.out / 'installer'
+    dest.mkdir()
+    setup = dest / f'throat-riot-{version}-{kind}-Setup.exe'
+    subprocess.run([args.installer.resolve(strict=True), '/V2', '/WX',
+                    f'/DVERSION={version}', f'/DBUNDLE={bundle.resolve()}',
+                    f'/DOUTPUT={setup.resolve()}', root/'scripts/windows.nsi'], check=True)
+    if signing:
+        sign_module(setup, signing)
+    digest = sha256(setup.read_bytes()).hexdigest()
+    (dest/'SHA256SUMS').write_text(f'{digest}  {setup.name}\n', encoding='ascii')
+    print(digest, setup)

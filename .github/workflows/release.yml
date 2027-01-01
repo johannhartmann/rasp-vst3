@@ -1,5 +1,6 @@
 name: Prepare release
 on:
+  workflow_dispatch:
   push:
     tags: ['v*.*.*']
 
@@ -13,12 +14,19 @@ jobs:
   candidate:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      version: ${{ steps.metadata.outputs.version }}
     steps:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
         with:
           fetch-depth: 0
           persist-credentials: false
+      - id: metadata
+        run: |
+          version=$(python3 scripts/release_info.py --version)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - name: Require a matching tag on main
+        if: github.event_name == 'push'
         run: |
           python3 scripts/release_info.py --tag "$GITHUB_REF_NAME"
           git merge-base --is-ancestor HEAD origin/main
@@ -27,8 +35,35 @@ jobs:
     needs: candidate
     uses: ./.github/workflows/build.yml
 
+  installers:
+    needs: [candidate, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: installer-*
+          path: installers
+      - name: Verify both installer assets
+        env:
+          VERSION: ${{ needs.candidate.outputs.version }}
+        run: |
+          cd installers
+          win="throat-riot-$VERSION-Windows-unsigned-Setup.exe"
+          mac="throat-riot-$VERSION-macOS-universal-unsigned.pkg"
+          (cd installer-Windows && sha256sum "$win" | diff -u --strip-trailing-cr SHA256SUMS -)
+          (cd installer-macOS-universal && sha256sum "$mac" | diff -u --strip-trailing-cr SHA256SUMS -)
+          {
+            echo '### Unsigned test installers'
+            echo 'Download both artifacts from this run. Use the signed builds for publication.'
+            echo '~~~'
+            cat installer-Windows/SHA256SUMS installer-macOS-universal/SHA256SUMS
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   draft:
-    needs: verify
+    if: github.event_name == 'push'
+    needs: installers
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -37,7 +72,7 @@ jobs:
     steps:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
         with:
-          ref: ${{ github.ref }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:

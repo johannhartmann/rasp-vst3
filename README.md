@@ -22,7 +22,7 @@ Throat Riot reports 96 samples of latency at 48 kHz (2 ms). Compare at matched l
 
 ## Downloads
 
-Use [Releases](https://github.com/johannhartmann/throat-riot/releases) for signed packages when available. Until then, [build locally](#build-from-source). Actions artifacts are unsigned test builds.
+Use [Releases](https://github.com/johannhartmann/throat-riot/releases) for signed packages when available. Until then, [build locally](#build-from-source). [Prepare release](https://github.com/johannhartmann/throat-riot/actions/workflows/release.yml) can also build unsigned Windows and macOS installers for testing. See the [release guide](RELEASE.md) for verification.
 
 | Platform | VST3 package |
 |---|---|
@@ -42,7 +42,9 @@ In Cubase, look under **Distortion → Mono → Throat Riot**.
 Local development packages are unsigned. The x64 build runs on Intel and AMD. The combined package also contains ARM64 and Arm64EC modules for testing on Windows 11 Arm.
 <!-- /package-info -->
 
-Extract the ZIP. With the host closed, copy the **entire** `throat-riot.vst3` folder to `%LOCALAPPDATA%\Programs\Common\VST3\` or install system-wide under `C:\Program Files\Common Files\VST3\`. Keep one copy in the search paths. Restart or rescan in Cubase and add Throat Riot as an insert on a mono audio track.
+Close all audio hosts and run the Windows **Setup.exe**. It installs the combined bundle to `%LOCALAPPDATA%\Programs\Common\VST3\` for the current user. Setup moves an existing user installation of Throat Riot or Rasp to `%LOCALAPPDATA%\throat-riot\Backups\`. Move any system-wide installation outside the VST3 search paths first.
+
+For manual installation, extract the ZIP and copy the **entire** `throat-riot.vst3` folder to the user directory above or to `C:\Program Files\Common Files\VST3\`. Keep one copy in the search paths. Restart or rescan in Cubase and add Throat Riot as an insert on a mono audio track.
 
 **Upgrading from Rasp** — The VST3 class ID is unchanged. Use `-Update` below to move the previous bundle to a backup. For a manual installation, move the old bundle outside the scan paths first.
 

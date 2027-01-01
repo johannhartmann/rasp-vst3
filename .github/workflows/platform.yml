@@ -59,6 +59,18 @@ jobs:
       - if: runner.os == 'macOS'
         working-directory: build/bin
         run: ditto -c -k --keepParent throat-riot.vst3 "throat-riot-macOS-$ARCH.zip"
+      - if: runner.os == 'macOS' && matrix.arch == 'arm64'
+        name: Build universal installer and compare its expanded payload
+        run: bash scripts/package-mac.sh --unsigned build/bin/throat-riot.vst3 installer
+      - if: runner.os == 'macOS' && matrix.arch == 'arm64'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: installer-macOS-universal
+          path: |
+            installer/*.pkg
+            installer/SHA256SUMS
+          retention-days: 7
+          if-no-files-found: error
       - if: runner.os == 'Windows'
         working-directory: build/bin
         run: cmake -E tar cf "throat-riot-${{ runner.os }}-${{ matrix.arch }}.zip" --format=zip throat-riot.vst3
@@ -98,12 +110,19 @@ jobs:
             Expand-Archive -LiteralPath "inputs/throat-riot-Windows-$kind.zip" -DestinationPath "inputs/$kind"
           }
           $paths = @('inputs/x86_64/throat-riot.vst3','--arm64','inputs/arm64/throat-riot.vst3','--arm64ec','inputs/arm64ec/throat-riot.vst3')
-          python scripts/package.py @paths --out combined
+          $compiler = Join-Path ${env:ProgramFiles(x86)} 'NSIS\bin\makensis.exe'
+          python scripts/package.py @paths --out combined --installer $compiler
           if ($LASTEXITCODE) {exit $LASTEXITCODE}
           $zip = (Get-ChildItem combined -Filter '*.zip' -File -ErrorAction Stop).FullName
           python tests/check_package.py @paths --archive $zip
           if ($LASTEXITCODE) {exit $LASTEXITCODE}
           ./tests/signing.ps1 -Bundle combined/throat-riot.vst3
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: installer-Windows
+          path: combined/installer/
+          retention-days: 7
+          if-no-files-found: error
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: throat-riot-Windows-combined
@@ -171,6 +190,11 @@ jobs:
           name: throat-riot-Windows-combined
           path: combined
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: runner.os == 'Windows' && matrix.arch != 'arm64ec'
+        with:
+          name: installer-Windows
+          path: installer
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         if: runner.os == 'macOS'
         with:
           name: throat-riot-macOS-arm64
@@ -185,6 +209,10 @@ jobs:
           Write-Output "$env:ARCH $digest"
           Expand-Archive -LiteralPath "single/throat-riot-Windows-$env:ARCH.zip" -DestinationPath single
           Expand-Archive -LiteralPath $zip.FullName -DestinationPath combined
+          if ($env:ARCH -ne 'arm64ec') {
+            python tests/windows_installer.py installer combined/throat-riot.vst3
+            if ($LASTEXITCODE) {exit $LASTEXITCODE}
+          }
           $validator = (Get-ChildItem host -Filter validator.exe -File -Recurse | Select-Object -First 1).FullName
           $probe = (Resolve-Path host/Release/throat-riot-host.exe).Path
           foreach ($folder in 'single','combined') {
