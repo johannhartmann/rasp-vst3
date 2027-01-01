@@ -40,8 +40,16 @@ int main() {
     }
     VocalTract tract;
     tract.prepare(24000);
-    for (int i=0;i<5000;++i)
-        REQUIRE(tract.colour(.3f,0,0,1,1,1,1,156)==0);
+    // Two independently updated resonators can round differently with
+    // fused multiply-add. The bypass and dry output checks stay exact.
+    float cancellation=0;
+    for (int i=0;i<5000;++i) {
+        float delta=tract.colour(.3f,0,0,1,1,1,1,156);
+        REQUIRE(std::isfinite(delta));
+        cancellation=std::max(cancellation,std::abs(delta));
+    }
+    std::cout << "Unshifted resonance residual: " << cancellation << '\n';
+    REQUIRE(cancellation<1.e-6f);
     for (int i=0;i<5000;++i)
         REQUIRE(std::abs(tract.colour(.3f,.06f,.22f,1,1,1,1,156))<1);
     tract.clearColour();
