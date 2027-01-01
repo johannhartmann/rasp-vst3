@@ -2,7 +2,33 @@
 
 ## GitHub release workflow
 
-[Prepare release](https://github.com/johannhartmann/throat-riot/actions/workflows/release.yml) builds both installers. Select **Run workflow** and a branch for a rehearsal. A manual run never creates a tag or release. A matching version tag on main creates an unpublished **draft** after verification. Only the draft job has write access. Signing stays on protected Windows and Mac machines.
+Use [Prepare release](https://github.com/johannhartmann/throat-riot/actions/workflows/release.yml) on GitHub-hosted runners. The workflow reuses the platform builds, checks the two test installers, signs the verified bundles, then packages and verifies the signed installers. The release build uses the default DSP in the selected commit.
+
+| Trigger | Result |
+|---|---|
+| Push to main, pull request or manual Build workflow | Unsigned test installers and platform checks |
+| Prepare release → Run workflow, sign unchecked | Rehearsal with installer inventory and SHA-256 checks |
+| Prepare release → Run workflow, main, sign checked | Signed installer artifacts and Apple notarization, no tag or draft |
+| Push `vX.Y.Z` on a commit reachable from main | Both signatures required. Create an unpublished draft with two signed installers and `SHA256SUMS` |
+
+### Repository setup
+
+Use [GitHub environments](https://github.com/johannhartmann/throat-riot/settings/environments). Restrict `windows-release` and `macos-release` to the main branch and version tags. Restrict `release` to version tags. Protect main and tag creation, updates and deletion. Require a release reviewer where supported. Only the draft job requests write access to contents. Only the Windows signing job requests an OIDC token.
+
+**Windows.** In `windows-release`, set these Actions variables to match the Microsoft Artifact Signing profile.
+
+- `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_CLIENT_ID`
+- `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_CERT_PROFILE`, `AZURE_SIGNING_PUBLISHER` (exact certificate simple name)
+
+Use an Azure identity with the Artifact Signing Certificate Profile Signer role scoped to the signing profile. Configure federated trust for issuer `https://token.actions.githubusercontent.com`, audience `api://AzureADTokenExchange` and this repository's [GitHub OIDC subject](https://docs.github.com/en/actions/reference/security/oidc). Read `sub_claim_prefix` from `GET /repos/johannhartmann/throat-riot/actions/oidc/customization/sub` and append `:environment:windows-release`. At setup the immutable subject is `repo:johannhartmann@200804/throat-riot@1517812583:environment:windows-release`. A trust rule for another repository does not cover this one. No Windows private key goes to GitHub. The job verifies the pinned Microsoft client digest, signs each of the three DLLs and Setup, checks publisher and timestamp, then runs the isolated installer test.
+
+**macOS.** In `macos-release`, set five Actions secrets.
+
+- `MACOS_CERTIFICATE_P12` contains the base64-encoded PKCS#12 export of Developer ID Application and Developer ID Installer with both private keys.
+- `MACOS_CERTIFICATE_PASSWORD` unlocks that export.
+- `NOTARY_KEY_P8` contains the base64-encoded App Store Connect key. Set `NOTARY_KEY_ID` and `NOTARY_ISSUER` for that key.
+
+Use the original files from the signing machine. Secrets are scoped to a repository or environment. Keep them out of source, logs and artifacts. The signing step imports the identities into a temporary keychain, signs the universal plug-in and PKG, waits for Apple acceptance, staples the ticket and checks Gatekeeper. The step removes the temporary credentials on exit. Any missing identity or verification failure blocks the draft.
 
 ### Test installers
 
@@ -13,47 +39,18 @@ Open the successful run and download the following Actions artifacts within seve
 | `installer-Windows` | `throat-riot-X.Y.Z-Windows-unsigned-Setup.exe` | Install, upgrade, backup, conflicting installations and byte comparison on x64 and Arm. Native hosts check x64, ARM64 and Arm64EC. |
 | `installer-macOS-universal` | `throat-riot-X.Y.Z-macOS-universal-unsigned.pkg` | Expand the PKG and compare the payload with the universal bundle tested on Intel and Apple Silicon. |
 
-Use unsigned files only for development. An installer from a passing job can still belong to a failed run. Check the entire run before testing. The draft stays empty until the release maintainer uploads signed assets.
-
-### Repository setup
-
-- Enable Actions and allow the pinned GitHub actions in this repository. Leave the default token read-only and allow the draft job to request `contents: write`.
-- Restrict creation, movement and deletion of `v*` tags to maintainers. Configure the `release` environment for release tags and require a reviewer where supported. The workflow file alone does not configure these repository protections.
-- Keep the signing identities and notary profile off GitHub runners. No signing secrets are needed in pull requests.
+The signed artifacts are `signed-Windows` and `signed-macOS`. A failed run can still contain partial artifacts. Check the entire run before testing. Never publish the unsigned installers.
 
 ### Cut a candidate
 
-1. Review the [acceptance checklist](#acceptance-before-tagging) and the successful main run. Update the version in CMake and the first section of [CHANGELOG.md](CHANGELOG.md) together. The release description comes from the text beneath that heading.
-2. On the approved commit run `python scripts/release_info.py --tag vX.Y.Z` using the actual version. Create an annotated tag with `git tag -a vX.Y.Z -m "Throat Riot X.Y.Z"` and push just that tag with `git push origin vX.Y.Z`.
-3. The workflow checks main ancestry and version, then [reuses](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows) every build, package and native test. Review the run and approve the release environment. The [GitHub CLI](https://cli.github.com/manual/gh_release_create) creates a draft with the exact source revision and release notes.
-4. Download `throat-riot-Windows-combined` and `throat-riot-macOS-arm64` from **that tag run**. Unwrap the outer Actions archives. Compare the inner ZIP hashes with the draft job summary and native logs. Use the same source revision on both signing machines. Never replace a failed tag with another commit.
+1. Review the [acceptance checklist](#acceptance-before-tagging). Update the version in CMake and the first section of [CHANGELOG.md](CHANGELOG.md) together. The release description comes from that section.
+2. Run a signed rehearsal on main and verify both installers on clean machines. Run `python scripts/release_info.py --tag vX.Y.Z` using the actual version.
+3. On the approved commit create an annotated tag with `git tag -a vX.Y.Z -m "Throat Riot X.Y.Z"` and push just that tag with `git push origin vX.Y.Z`. Review the tag run and any environment approval requests.
+4. Verify the draft contains exactly `throat-riot-X.Y.Z-Windows-Setup.exe`, `throat-riot-X.Y.Z-macOS-universal.pkg` and `SHA256SUMS`. Download the files, run `shasum -a 256 -c SHA256SUMS`, check the signatures and test the installers. Publish the draft manually after approval. Keep a failed candidate unpublished.
 
-### Sign and publish
+## Local packaging for development
 
-Extract the verified Windows ZIP to `build/candidate`. All three source paths can point to the combined bundle. Use the signing commands below with these paths.
-
-```powershell
-$bundle = 'build/candidate/throat-riot.vst3'
-$sources = @($bundle,'--arm64',$bundle,'--arm64ec',$bundle)
-```
-
-On macOS use `ditto -x -k throat-riot-macOS-arm64.zip build/mac/bin` before the packaging step. Test both signed packages on clean machines. Assemble the two final files and the two manifests in separate `windows` and `mac` directories on the release machine. From their parent directory with Bash and an authenticated GitHub CLI, run the following with the actual tag.
-
-```sh
-set -euo pipefail
-tag=vX.Y.Z
-win="throat-riot-${tag#v}-Windows-Setup.exe"
-mac="throat-riot-${tag#v}-macOS-universal.pkg"
-(cd windows && shasum -a 256 -c SHA256SUMS)
-(cd mac && shasum -a 256 -c SHA256SUMS)
-mkdir final
-cp "windows/$win" "mac/$mac" final/
-(cd final && shasum -a 256 "$win" "$mac" > SHA256SUMS)
-test "$(gh release view "$tag" --json isDraft --jq .isDraft)" = true
-gh release upload "$tag" "final/$win" "final/$mac" final/SHA256SUMS
-```
-
-Review the draft and download the three assets again. Verify `shasum -a 256 -c SHA256SUMS` and the signatures before using **Publish release**. If an input, test or signature fails, leave the draft unpublished. For a regression, mark the release as affected and direct users to the previous verified version and the [rollback instructions](README.md#windows).
+The following commands reproduce packaging locally. They are optional for the GitHub release. When reusing the combined Windows bundle, supply its path for all three architectures.
 
 ## Windows
 
@@ -85,7 +82,7 @@ For [Microsoft Artifact Signing](https://learn.microsoft.com/en-us/azure/artifac
 python scripts/package.py @sources --dlib $env:SIGN_DLIB --metadata $env:SIGN_METADATA --timestamp $env:SIGN_TIMESTAMP --installer $compiler --out build/signed
 ```
 
-The script signs and verifies all three modules before building the installer, then signs and verifies Setup itself. A failure or warning from `signtool verify /pa /all /tw` fails the command. Use the EXE and manifest from `build/signed/installer` for upload. Test with `python tests/windows_installer.py build/signed/installer build/signed/throat-riot.vst3` on clean systems. On Arm record the Cubase process architecture and confirm it loaded the Arm64EC module.
+The script signs and verifies all three modules before building the installer, then signs and verifies Setup itself. A failure or warning from `signtool verify /pa /all /tw` fails the command. The EXE and manifest are in `build/signed/installer`. Test with `python tests/windows_installer.py build/signed/installer build/signed/throat-riot.vst3` on clean systems. On Arm record the Cubase process architecture and confirm it loaded the Arm64EC module.
 
 ### Internal signing test without release credentials
 

@@ -1,6 +1,11 @@
 name: Prepare release
 on:
   workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign and notarize a trial from main (no draft or publication)
+        type: boolean
+        default: false
   push:
     tags: ['v*.*.*']
 
@@ -25,6 +30,9 @@ jobs:
         run: |
           version=$(python3 scripts/release_info.py --version)
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Only sign manual trials from main
+        if: github.event_name == 'workflow_dispatch' && inputs.sign
+        run: test "$GITHUB_REF" = refs/heads/main
       - name: Require a matching tag on main
         if: github.event_name == 'push'
         run: |
@@ -61,9 +69,89 @@ jobs:
             echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
 
+  sign-windows:
+    if: github.event_name == 'push' || inputs.sign
+    needs: installers
+    environment: windows-release
+    runs-on: windows-2022
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: throat-riot-Windows-combined
+          path: candidate
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+        with:
+          python-version: '3.13'
+      - run: python -m pip install pefile==2024.8.26
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: '10.0.x'
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e
+        with:
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Sign three modules and Setup with Microsoft Artifact Signing
+        shell: pwsh
+        env:
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_CERT_PROFILE: ${{ vars.AZURE_SIGNING_CERT_PROFILE }}
+          AZURE_SIGNING_PUBLISHER: ${{ vars.AZURE_SIGNING_PUBLISHER }}
+        run: ./scripts/sign-windows.ps1
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: signed-Windows
+          path: signed/installer/
+          retention-days: 7
+          if-no-files-found: error
+
+  sign-mac:
+    if: github.event_name == 'push' || inputs.sign
+    needs: installers
+    environment: macos-release
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: throat-riot-macOS-arm64
+          path: candidate
+      - name: Verify the tested universal bundle
+        run: |
+          ditto -x -k candidate/throat-riot-macOS-arm64.zip unpacked
+          codesign --verify --strict unpacked/throat-riot.vst3
+          python3 scripts/check_resources.py unpacked/throat-riot.vst3
+      - name: Sign the plug-in and installer, notarize and staple
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: bash scripts/sign-mac.sh
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: signed-macOS
+          path: |
+            signed/*.pkg
+            signed/SHA256SUMS
+          retention-days: 7
+          if-no-files-found: error
+
   draft:
     if: github.event_name == 'push'
-    needs: installers
+    needs: [sign-windows, sign-mac]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -72,36 +160,30 @@ jobs:
     steps:
       - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
         with:
-          ref: ${{ github.sha }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: throat-riot-Windows-combined
-          path: candidate/windows
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        with:
-          name: throat-riot-macOS-arm64
-          path: candidate/mac
-      - name: Record the exact inputs for offline signing
+          pattern: signed-*
+          path: assets
+      - name: Verify signed installer inventory
         run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           python3 scripts/release_info.py --tag "$GITHUB_REF_NAME" > notes.md
           base="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           printf '\n[Source](%s/tree/%s) · [Installation](%s/blob/%s/README.md) · [License](%s/blob/%s/LICENSE)\n' \
             "$base" "$GITHUB_SHA" "$base" "$GITHUB_SHA" "$base" "$GITHUB_SHA" >> notes.md
-          (cd candidate/windows && sha256sum --check SHA256SUMS)
           version=${GITHUB_REF_NAME#v}
-          {
-            echo '### Inputs for offline signing'
-            echo '```'
-            (cd candidate/windows && sha256sum "throat-riot-$version-Windows-unsigned.zip")
-            (cd candidate/mac && sha256sum throat-riot-macOS-arm64.zip)
-            echo '```'
-            echo "Follow [the release checklist]($base/blob/$GITHUB_SHA/RELEASE.md) before publishing."
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Create an unpublished draft without unsigned assets
+          win="throat-riot-$version-Windows-Setup.exe"
+          mac="throat-riot-$version-macOS-universal.pkg"
+          (cd assets/signed-Windows && sha256sum "$win" | diff -u --strip-trailing-cr SHA256SUMS -)
+          (cd assets/signed-macOS && sha256sum "$mac" | diff -u --strip-trailing-cr SHA256SUMS -)
+          mkdir final
+          cp "assets/signed-Windows/$win" "assets/signed-macOS/$mac" final/
+          (cd final && sha256sum "$win" "$mac" > SHA256SUMS)
+      - name: Attach both signed installers to a draft
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
-            --title "Throat Riot ${GITHUB_REF_NAME#v}" --notes-file notes.md
+            --title "Throat Riot ${GITHUB_REF_NAME#v}" --notes-file notes.md \
+            final/*.exe final/*.pkg final/SHA256SUMS

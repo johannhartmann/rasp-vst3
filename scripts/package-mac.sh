@@ -7,7 +7,11 @@ if [[ ${1:-} == --unsigned ]]; then
 else
     : "${APP_SIGN_ID:?Developer ID Application required}"
     : "${PKG_SIGN_ID:?Developer ID Installer required}"
-    : "${NOTARY_PROFILE:?Keychain profile required}"
+    if [[ -n ${NOTARY_KEY_PATH:-} ]]; then
+        auth=(--key "$NOTARY_KEY_PATH" --key-id "${NOTARY_KEY_ID:?}" --issuer "${NOTARY_ISSUER:?}")
+    else
+        auth=(--keychain-profile "${NOTARY_PROFILE:?Keychain profile required}")
+    fi
 fi
 bundle=${1:?pass the universal throat-riot.vst3}
 dest=${2:?pass a new output directory}
@@ -32,7 +36,7 @@ pkgutil --expand-full "$pkg" "$dest/expanded"
 diff -qr "$copy" "$dest/expanded/Payload/throat-riot.vst3"
 if ! "$unsigned"; then
     pkgutil --check-signature "$pkg"
-    xcrun notarytool submit "$pkg" --keychain-profile "$NOTARY_PROFILE" --wait --output-format plist > "$dest/notary.plist"
+    xcrun notarytool submit "$pkg" "${auth[@]}" --wait --timeout 30m --output-format plist > "$dest/notary.plist"
     test "$(/usr/libexec/PlistBuddy -c 'Print :status' "$dest/notary.plist")" = Accepted
     xcrun stapler staple "$pkg"
     xcrun stapler validate "$pkg"
