@@ -1,17 +1,17 @@
 # Rasp pulse comparison
 
-This is a development study for issues [#18](https://github.com/johannhartmann/throat-riot/issues/18), [#19](https://github.com/johannhartmann/throat-riot/issues/19), [#16](https://github.com/johannhartmann/throat-riot/issues/16), [#17](https://github.com/johannhartmann/throat-riot/issues/17) and [#9](https://github.com/johannhartmann/throat-riot/issues/9). Keep the release default. The opt-in model uses the coupled phonation experiment for Growl, Creaking and Rattle. Its Rasp comparison anchor is the earlier wide `candidate`.
+This is a development study for issues [#18](https://github.com/johannhartmann/whisky-and-cigars/issues/18), [#19](https://github.com/johannhartmann/whisky-and-cigars/issues/19), [#16](https://github.com/johannhartmann/whisky-and-cigars/issues/16), [#17](https://github.com/johannhartmann/whisky-and-cigars/issues/17) and [#9](https://github.com/johannhartmann/whisky-and-cigars/issues/9). Keep the release default. The opt-in model uses the coupled phonation experiment for Growl, Creaking and Rattle. Its Rasp comparison anchor is the earlier wide `candidate`.
 
 ## Reproduction
 
 Use a fresh build directory and the Python environments for the voice lab, including matplotlib. The examples below use Windows executable names and local, authorized singing. Keep the originals, hashes, WAVs and assignment keys private. Choose a new output directory for each session.
 
 ```powershell
-cmake -S . -B build/body -G Ninja -DCMAKE_BUILD_TYPE=Release -DTHROAT_RIOT_PULSE_BODY=ON -DBUILD_TESTING=ON
-cmake --build build/body --target all throat-riot-probe
+cmake -S . -B build/body -G Ninja -DCMAKE_BUILD_TYPE=Release -DWHISKY_AND_CIGARS_PULSE_BODY=ON -DBUILD_TESTING=ON
+cmake --build build/body --target all whisky-and-cigars-probe
 ctest --test-dir build/body --output-on-failure
-$probe = "build/body/throat-riot-probe.exe"
-python tests/check_vst.py build/body/bin/throat-riot.vst3 --vocal-model
+$probe = "build/body/whisky-and-cigars-probe.exe"
+python tests/check_vst.py build/body/bin/whisky-and-cigars.vst3 --vocal-model
 python research/check_pulses.py $probe build/body/pulses.png
 python research/pulse_lab.py $probe --neutral build/cvt-comparison/B_Distortion_M.wav build/cvt-comparison/B_Distortion_F.wav --out build/transparency
 $voices = (Get-ChildItem build/vocal12/inputs/*.wav).FullName

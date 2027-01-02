@@ -6,13 +6,13 @@ Use the native VST3 host for signal checks and the offline probe to inspect the 
 
 The platform workflow runs `python tests/test_audio_faults.py` with NumPy, SciPy and the bundled Ah. The existing `tests/check_vst.py` also screens six actual plug-in renders of that vowel for clicks, dropouts, flat peaks, leakage into silence and overloads.
 
-For a local report install `python -m pip install -r research/requirements-analysis.txt praat-parselmouth==0.4.7` in the analysis environment. Build the [plug-in](../README.md) and [native host](../tests/host/CMakeLists.txt) for the same architecture. The Windows example uses an articulation baseline and a candidate configured with `THROAT_RIOT_REBOUND=ON` and `BUILD_TESTING=ON`. Adjust paths, architecture and `--variant` to match the build. Use `--previous-version` for an earlier plug-in version.
+For a local report install `python -m pip install -r research/requirements-analysis.txt praat-parselmouth==0.4.7` in the analysis environment. Build the [plug-in](../README.md) and [native host](../tests/host/CMakeLists.txt) for the same architecture. The Windows example uses an articulation baseline and a candidate configured with `WHISKY_AND_CIGARS_REBOUND=ON` and `BUILD_TESTING=ON`. Adjust paths, architecture and `--variant` to match the build. Use `--previous-version` for an earlier plug-in version.
 
 ```powershell
 cmake -S tests/host -B build/ci-test-host -A x64 -DVST3_SDK:PATH=C:/path/to/vst3sdk
-cmake --build build/ci-test-host --config Release --target throat-riot-host
-cmake --build build/rebound --config Release --target throat-riot-probe
-python tests/audio_capture.py --host build/ci-test-host/Release/throat-riot-host.exe --arch x86_64-win --bundle build/rebound/bin/throat-riot.vst3 --baseline build/contact/bin/throat-riot.vst3 --probe build/rebound/throat-riot-probe.exe --variant rebound --out build/check-takes examples/input/ahh.wav
+cmake --build build/ci-test-host --config Release --target whisky-and-cigars-host
+cmake --build build/rebound --config Release --target whisky-and-cigars-probe
+python tests/audio_capture.py --host build/ci-test-host/Release/whisky-and-cigars-host.exe --arch x86_64-win --bundle build/rebound/bin/whisky-and-cigars.vst3 --baseline build/contact/bin/whisky-and-cigars.vst3 --probe build/rebound/whisky-and-cigars-probe.exe --variant rebound --out build/check-takes examples/input/ahh.wav
 python tests/audio_quality.py build/check-takes --out build/check-report
 ```
 

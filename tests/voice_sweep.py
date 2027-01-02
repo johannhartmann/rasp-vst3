@@ -122,8 +122,8 @@ def reel(path, source, effect, rows):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path)
-    parser.add_argument("--bundle", type=Path, default=lab.ROOT/"build/riot/bin/throat-riot.vst3")
-    parser.add_argument("--host", type=Path, default=lab.LAB/"throat-riot-host.exe")
+    parser.add_argument("--bundle", type=Path, default=lab.ROOT/"build/win/bin/whisky-and-cigars.vst3")
+    parser.add_argument("--host", type=Path, default=lab.LAB/"whisky-and-cigars-host.exe")
     parser.add_argument("--step", type=int, choices=[5, 10, 20, 25], default=10)
     parser.add_argument("--effect", action="append", choices=EFFECTS)
     parser.add_argument("--stress", action="store_true", help="Also test hot inputs and control jumps")

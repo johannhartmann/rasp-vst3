@@ -1,9 +1,9 @@
 // Exercise the experimental path in normal CI builds too.
-#include "ThroatRiotDSP.h"
+#include "WhiskyAndCigarsDSP.h"
 #include <cstdlib>
 #include <iostream>
 
-using namespace throat_riot;
+using namespace whisky_and_cigars;
 static void check(bool ok,int line) {
     if (!ok) {
         std::cerr << "source check failed at " << line << '\n';
@@ -94,7 +94,7 @@ int main() {
     REQUIRE(Source::sharpen(.1f,.1f,.2f,1,1)==0);
     REQUIRE(Source::sharpen(.1f,-.2f,.2f,1,1)==-Source::sharpen(-.1f,.2f,.2f,1,1));
 
-    ThroatRiotDSP dsp;
+    WhiskyAndCigarsDSP dsp;
     Values off{}, full{1,1,1,1,1,1};
     for (int rate : {8000,17999,18000,32000,35999,44100,48000,96000,192000,384000}) {
         dsp.prepare(rate);
@@ -405,7 +405,7 @@ int main() {
             if (i>2400) REQUIRE(std::abs(wet)<1.e-12f);
             if (i>=8640) REQUIRE(wet==0);
         }
-        ThroatRiotDSP fresh;
+        WhiskyAndCigarsDSP fresh;
         fresh.prepare(48000);
         for (int i=0;i<9600;++i) {
             float x=.3f*std::sin(.023f*i);

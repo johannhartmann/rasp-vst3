@@ -10,7 +10,7 @@ Did you start with a new session or reopen an older one?
 
 ## Setup
 
-- Throat Riot version, module path and architecture
+- Whisky and Cigars version, module path and architecture
 - OS, CPU, DAW and DAW version
 - Sample rate, buffer size, mono routing and control settings
 - For dropouts, include interface, driver and measured timing if available

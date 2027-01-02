@@ -59,7 +59,7 @@ The revised Rattle uses symmetric taps around the delayed voice, two smooth cont
 
 In the matched 4.2 s Striking example beginning at 3.3 s on High22 the dry-orthogonal residual fell from 0.220 to 0.211 relative to the dry RMS. After compensating gain, the 4–9.5 kHz difference fell from −27.0 to −43.7 dB relative to the dry voice. The 1–3.8 kHz difference changed from −21.5 to −22.5 dB. The high-band drop measures a change in brightness, not listener preference. Melodic on Freestyle had residual ratios of 0.131 and 0.132. Both examples use the same fixed depth and matched loudness.
 
-Windows x64 passed the three CTests, all 47 validator checks, the native host and Pedalboard signal suites. The 114-case full-take screen at 48 kHz reported no clipped samples or impulse flags. The longest changed-audio warnings were 40 ms on Melodic and 60 ms on Striking. Repeat with the separate `THROAT_RIOT_REBOUND=ON` build and pass `--variant rebound` to the screen below. This experiment has not been installed or selected for release.
+Windows x64 passed the three CTests, all 47 validator checks, the native host and Pedalboard signal suites. The 114-case full-take screen at 48 kHz reported no clipped samples or impulse flags. The longest changed-audio warnings were 40 ms on Melodic and 60 ms on Striking. Repeat with the separate `WHISKY_AND_CIGARS_REBOUND=ON` build and pass `--variant rebound` to the screen below. This experiment has not been installed or selected for release.
 
 ## Rattle on sustained vowels
 
@@ -134,10 +134,10 @@ The 114-render screen peaked at −1.66 dBTP with no clipped samples or impulse 
 
 ## Repeat the checks
 
-Use the native toolchain in the README and configure a separate build with `-DTHROAT_RIOT_ARTICULATION=ON -DBUILD_TESTING=ON`. Build the usual targets plus `throat-riot-probe`. Run CTest and the host signal suite with `--vocal-model`. To repeat the full-phrase screen on Windows x64, supply the existing local singing takes as separate arguments.
+Use the native toolchain in the README and configure a separate build with `-DWHISKY_AND_CIGARS_ARTICULATION=ON -DBUILD_TESTING=ON`. Build the usual targets plus `whisky-and-cigars-probe`. Run CTest and the host signal suite with `--vocal-model`. To repeat the full-phrase screen on Windows x64, supply the existing local singing takes as separate arguments.
 
 ```text
-python tests/check_articulation.py --bundle build/contact/bin/throat-riot.vst3 --probe build/contact/throat-riot-probe.exe --host build/ci-test-host/Release/throat-riot-host.exe --arch x86_64-win --out build/private-screen INPUT.wav ...
+python tests/check_articulation.py --bundle build/contact/bin/whisky-and-cigars.vst3 --probe build/contact/whisky-and-cigars-probe.exe --host build/ci-test-host/Release/whisky-and-cigars-host.exe --arch x86_64-win --out build/private-screen INPUT.wav ...
 ```
 
 The screen checks latency and dry identity, compares the full-depth output against the probe and reports pitch, true peaks and impulses. Add `--audio` to retain local renders. Use `tests/voice_trials.py --probe PROBE --against pulse-body --variant articulation --match-residual --out PRIVATE_DIR INPUT.wav ...` for randomized listening with repeat and identity controls. Keep the inputs, listening keys and renders private.

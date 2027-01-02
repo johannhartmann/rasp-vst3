@@ -65,7 +65,7 @@ class SigningTest(unittest.TestCase):
     def test_reject_timestamp_warning_before_zip(self):
         source = self.root/'input'
         for arch in ('x86_64','arm64','arm64ec'):
-            path = source/'Contents'/(arch+'-win')/'throat-riot.vst3'
+            path = source/'Contents'/(arch+'-win')/'whisky-and-cigars.vst3'
             path.parent.mkdir(parents=True)
             path.touch()
         (source/'Contents'/'Resources').mkdir()

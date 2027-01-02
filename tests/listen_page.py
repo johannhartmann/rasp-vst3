@@ -55,7 +55,7 @@ def create_page(root):
         raise ValueError('No A/B pairs available')
     (root/'index.html').write_text("""<!doctype html>
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Throat Riot · Listening comparison</title>
+<title>Whisky and Cigars · Listening comparison</title>
 <style>
 body{background:#161817;color:#faf4e9;font:1rem/1.5 system-ui;margin:2rem auto;padding:0 4%;max-width:70rem}
 h2{color:#f4a35a;margin:3rem 0 .4rem}h3{font-size:1rem;margin:0}
@@ -72,7 +72,7 @@ section button{font-size:.87rem;grid-column:1;grid-row:2;margin-top:-1rem}
 aside{position:sticky;top:0;padding:1rem 0;background:#161817;z-index:2}
 .note{grid-column:1 / -1;display:grid;grid-template-columns:8rem 11rem 1fr;gap:.6rem;align-items:center}
 @media(max-width:980px){section,.note{grid-template-columns:1fr}section button{grid-row:auto;margin:0}}
-</style><h1>Throat Riot · Listening comparison</h1>
+</style><h1>Whisky and Cigars · Listening comparison</h1>
 <p>Each pair contains the VST3 and offline renders at the same loudness.
 The order is random. Switching versions of the same voice keeps the
 playback position. Listen first, then reveal the answer.</p>
@@ -116,7 +116,7 @@ document.querySelector('#save').addEventListener('click',()=>{
     if (!data.length) {statusLine.textContent='No notes yet.';return;}
     const link=document.createElement('a');
     link.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
-    link.download='throat-riot-Listening-Notes.json';
+    link.download='whisky-and-cigars-Listening-Notes.json';
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 });

@@ -4,7 +4,7 @@
 #include "Source.h"
 #include <cstdint>
 
-namespace throat_riot {
+namespace whisky_and_cigars {
 // A contact can start only once per detected edge. Allow the singer to
 // settle before rearming, even if a sustained bend keeps the detector high.
 struct CreakAccent {
@@ -116,7 +116,7 @@ class MotionModel {
 public:
     Model model;
     VocalTract tract;
-#ifdef THROAT_RIOT_TRACE
+#ifdef WHISKY_AND_CIGARS_TRACE
     const auto& history() const noexcept { return h; }
 #endif
     float activeRasp = 0, activeGrowl = 0;

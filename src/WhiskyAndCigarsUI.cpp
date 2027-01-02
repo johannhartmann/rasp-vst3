@@ -7,13 +7,13 @@
 #include <cstring>
 
 START_NAMESPACE_DISTRHO
-using namespace throat_riot;
+using namespace whisky_and_cigars;
 const Meters* readMeters(void* plugin);
 
-class ThroatRiotUI final : public UI {
+class WhiskyAndCigarsUI final : public UI {
     static constexpr int ink=0xf4eee2, dim=0xa9b2b0, panel=0x202727, track=0x394340,
                          dark=0x121818, amber=0xffb665, sea=0x65dec5;
-    enum Action { Prev=Count, Next, Save, Change, Back, Confirm };
+    enum Action { Prev=Count, Next, Save, Change, Back, Confirm, ResetPreset };
     struct Dial { float x,y,r; int color; };
     static constexpr Dial knobs[Count]{
         {191,191,78,amber},{509,191,78,sea},{100,446,42,amber},
@@ -39,6 +39,18 @@ class ThroatRiotUI final : public UI {
     }
     void label(float x,float y,const char* str,float size,int c=ink) {
         fontSize(size); textAlign(ALIGN_CENTER|ALIGN_MIDDLE); color(c); text(x,y,str);
+    }
+    bool matches(const Preset& candidate) const {
+        for (unsigned i=0;i<Count;++i)
+            if (std::abs(v[i]-candidate.values[i])>=.001f) return false;
+        return true;
+    }
+    void presetLabel(float x,float y,float width,float size,int c) {
+        const char* name=failed?"SAVE FAILED":matches(presets[preset])?presets[preset].name.c_str():"CUSTOM";
+        DGL_NAMESPACE::Rectangle<float> bounds;
+        fontSize(size);
+        float advance=textBounds(0,0,name,nullptr,bounds);
+        label(x,y,name,advance>width?size*width/advance:size,c);
     }
     void button(int id,float x,float y,float w,const char* str,int c=track) {
         if (keyboard && selected==id) box(x-2,y-2,w+4,36,8,ink);
@@ -77,12 +89,12 @@ class ThroatRiotUI final : public UI {
     // The photographed index angles differ even at the same knob value.
     struct Hardware { float x,y,r,cap,initial,displayY,displayWidth; };
     static constexpr Hardware hardware[Count]{
-        {729,681,211,178,3.940f,917,164},
-        {1990,681,211,178,2.117f,917,164},
-        {973,1184,140,112,2.135f,1350,124},
-        {1747,1184,140,112,2.135f,1350,124},
+        {637,767,157,133,4.118f,972,149},
+        {2081,767,157,133,2.176f,972,149},
+        {982,1144,94,75,2.192f,1273,109},
+        {1737,1144,94,75,2.192f,1273,109},
         {},
-        {1360,859,169,138,4.712f,1054,140}};
+        {1360,920,119,99,2.181f,1092,146}};
 
     void loadPlate() {
         attempted=true;
@@ -90,7 +102,7 @@ class ThroatRiotUI final : public UI {
         if (!path) return;
         try {
             auto dir=std::filesystem::u8path(path).parent_path().parent_path()/"Resources";
-            auto file=dir/"throat-riot.jpeg";
+            auto file=dir/"whisky-and-cigars.jpeg";
             if (!std::filesystem::is_regular_file(file)) return;
             const auto size=std::filesystem::file_size(file);
             if (!size || size>16000000) return;
@@ -108,17 +120,10 @@ class ThroatRiotUI final : public UI {
         beginPath(); circle(0,0,radius); imageFill(-x,-y);
         restore();
     }
-    void light(float x,float y,float r,int c,bool on) {
-        beginPath(); circle(x,y,r+2); color(0x1b1512); fill();
-        beginPath(); circle(x,y,r); color(on?c:0x443626); fill();
-        if (on) {
-            beginPath(); circle(x-2,y-2,r*.46f); color(0xffe6a3); fill();
-        }
-    }
     void channel(int i) {
         auto d=hardware[i];
         float ratio=v[i]*.01f;
-        const float start=i<=Growl?2.31f:2.30f;
+        const float start=2.255f;
         const float sweep=3*3.141593f-2*start;
         // Redraw the actual photographed cap with its index at the host value.
         rotatePart(d.x,d.y,d.cap,start+sweep*ratio-d.initial);
@@ -128,80 +133,85 @@ class ThroatRiotUI final : public UI {
             beginPath(); strokeWidth(w); strokeColor(c>>16,c>>8&255,c&255);
             arc(d.x,d.y,r,start,start+sweep*amount,CW); stroke();
         };
-        // The illustration already shows a lit section on Rasp. Restore
-        // the unlit left rail from its opposite side before drawing the LEDs.
-        if (i==Rasp) {
+        // Restore the dark rail behind the photographed lights at the left.
+        if (i==Rasp || i==Creaking || i==Auto) {
             save();
             translate(2*d.x,0); scale(-1,1);
-            beginPath(); strokeWidth(39);
+            beginPath(); strokeWidth(i<=Growl?32.f:19.f);
             strokePaint(imagePattern(0,0,2720,1530,0,plate,1));
-            arc(d.x,d.y,d.r,4.712389f,start+sweep,CW); stroke();
+            arc(d.x,d.y,d.r,4.712389f,start+sweep+.035f,CW); stroke();
             restore();
         }
-        float width=i<=Growl?23.f:17.f;
-        arcAt(d.r,width,ratio,i==Auto?0xd89e2c:0xed3823);
-        arcAt(d.r,width*.53f,ratio,i==Auto?0xffe073:0xff7857);
-        if (i<=Growl) arcAt(d.r,width*.28f,active[i],0xffe9ad);
-        if (keyboard && selected==i) arcAt(d.r+20,5,1,0x472517);
+        float width=i<=Growl?16.f:i==Auto?12.f:9.f;
+        arcAt(d.r,width,ratio,0xb05b20);
+        arcAt(d.r,width*.72f,ratio,0xffac48);
+        arcAt(d.r,width*.36f,ratio,0xffe5a1);
+        if (i<=Growl) arcAt(d.r+33,7,active[i],0xffca71);
+        if (keyboard && selected==i) arcAt(d.r+width,5,1,0xffebc3);
         lineCap(BUTT);
         const float w=d.displayWidth;
-        box(d.x-w/2,d.displayY-24,w,48,7,0x221916);
+        float height=i==Creaking || i==Rattle?42.f:48.f;
+        box(d.x-w/2,d.displayY-height/2,w,height,7,0x211710);
         char value[24];
         std::snprintf(value,sizeof(value),std::abs(v[i]-std::round(v[i]))<.01f?"%.0f %%":"%.1f %%",v[i]);
         bool typing=selected==i && !entry.empty();
         const auto* text=typing?entry.c_str():value;
-        label(d.x,d.displayY,text,std::min(i<=Growl?49.f:44.f,w*1.65f/std::strlen(text)),typing?amber:0xf5dfbd);
+        label(d.x,d.displayY,text,std::min(height*.95f,w*1.62f/std::strlen(text)),typing?amber:0xf5dfbd);
     }
     void drawPlate() {
         save(); scale(getWidth()/2720.f,getHeight()/1530.f);
         beginPath(); rect(0,0,2720,1530); imageFill();
-        // Complete the English "AUTOMATIC" label on the original green tape.
-        beginPath(); rect(1471,576,38,56); imageFill(-39,0);
-        save(); translate(1490,603); rotate(-.04f);
+        // Use the unprinted brass below the title to finish "AUTOMATIC".
+        beginPath(); rect(1468,700,34,53);
+        fillPaint(imagePattern(0,726-759*6.f,2720,1530*6.f,0,plate,1)); fill();
+        save(); translate(1484,726);
         beginPath(); moveTo(11,-9);
         bezierTo(11,-26,-11,-26,-11,-9);
         lineTo(-11,9); bezierTo(-11,26,11,26,11,9);
-        strokeColor(17,17,14); strokeWidth(8); stroke(); restore();
+        strokeColor(47,25,11); strokeWidth(8); stroke(); restore();
         char version[20];
-        std::snprintf(version,sizeof(version),"v%d.%d.%d",THROAT_RIOT_MAJOR,THROAT_RIOT_MINOR,THROAT_RIOT_PATCH);
-        label(1214,1490,version,26,0x312c24);
-        bool same=true;
-        for (unsigned i=0;i<Count;++i) same&=std::abs(v[i]-presets[preset].values[i])<.001f;
-        if (!same || preset!=0 || failed) {
-            box(1094,211,532,74,6,0x261a16);
-            label(1360,247,failed?"SAVE FAILED":same?presets[preset].name.c_str():"CUSTOM",50,0xf7e4c2);
+        std::snprintf(version,sizeof(version),"v%d.%d.%d",WHISKY_AND_CIGARS_MAJOR,WHISKY_AND_CIGARS_MINOR,WHISKY_AND_CIGARS_PATCH);
+        label(1359,1371,version,28,0xdac29b);
+        if (preset!=0 || failed || !matches(presets.front())) {
+            box(1163,279,394,56,6,0x201710);
+            save(); translate(1360,307); scale(.8f,1);
+            presetLabel(0,0,476,46,0xf7e4c2);
+            restore();
         }
-        box(2267,197,80,162,9,0x2a1e19);
-        for (int j=0;j<6;++j) {
-            int c=j==5?0xff3f18:j>=3?0xffa51b:0xecce5a;
-            float threshold=led[j];
-            light(2287,342-25.4f*j,10,c,input>threshold);
-            light(2327,342-25.4f*j,10,c,input>threshold*1.12f);
+        box(2207,229,82,190,7,0x211710);
+        for (int j=0;j<10;++j) {
+            const float y=405-18.1f*j;
+            box(2244,y-1,8,2,1,0xcbab70);
+            const int c=j==9?0xff6234:j>=7?0xff9827:0xffc15d;
+            for (float x:{2218.f,2259.f}) {
+                bool on=input>led[j];
+                box(x,y-5,19,10,4,on?c:0x463323);
+                if (on) box(x+3,y-2,13,4,2,0xffe9ae);
+            }
         }
         for (int i : {Rasp,Growl,Auto,Creaking,Rattle}) channel(i);
-        if (!v[Character]) rotatePart(2282,1211,71,3.141593f);
-        // Fill from the bare enamel between the printed switch positions.
+        if (!v[Character]) rotatePart(2086,1274,51,3.141593f);
+        // Cover the printed highlight with unmarked wood beside the switch.
+        beginPath(); rect(2134,1208,153,132); imageFill(-162,0);
         for (int j=0;j<2;++j) {
-            const float y=1174+76*j;
-            beginPath(); rect(2351,y-20,168,40);
-            fillPaint(imagePattern(0,y-1212*1.5f,2720,1530*1.5f,0,plate,1)); fill();
-            save(); translate(2435,y); scale(.73f,1);
-            const int c=(v[Character]==j)?0x9d261e:dark;
+            const float y=1240+69*j;
+            save(); translate(2206,y); scale(.74f,1);
+            const int c=(v[Character]==j)?0xffdd94:0xbba685;
             const auto* name=j?"[ STRIKING ]":"[ MELODIC ]";
-            label(-1,0,name,40,c);
-            label(1,0,name,40,c);
+            label(0,0,name,31,c);
+            if (v[Character]==j) label(1.5f,0,name,31,c);
             restore();
         }
         if (keyboard) {
-            if (selected==Character) box(2350,1278,170,6,3,dark);
-            if (selected==Prev) box(931,299,90,6,3,dark);
-            if (selected==Next) box(1700,299,90,6,3,dark);
-            if (selected==Save) box(1833,299,200,6,3,dark);
-            if (selected==Change) box(2400,370,184,6,3,dark);
+            if (selected==Character) box(2140,1331,134,6,3,amber);
+            if (selected==Prev) box(1040,347,65,6,3,dark);
+            if (selected==Next) box(1615,347,65,6,3,dark);
+            if (selected==Save) box(1740,347,130,6,3,dark);
+            if (selected==Change) box(2348,410,174,6,3,amber);
         }
         if (confirm) {
             box(715,510,1290,475,32,0x191510);
-            label(1360,600,"THROAT RIOT   /   LEGACY PROJECTS",45,amber);
+            label(1360,600,"WHISKY AND CIGARS   /   LEGACY PROJECTS",45,amber);
             label(1360,703,"Legacy mode blends Rasp into Growl above 65%.",39);
             label(1360,765,"Stop playback and save a copy before switching.",34);
             box(900,842,390,90,10,selected==Back?amber:ink);
@@ -217,13 +227,14 @@ class ThroatRiotUI final : public UI {
             if (y>842 && y<932 && x>1430 && x<1820) return Confirm;
             return -1;
         }
-        if (y>130 && y<373 && x>=2380 && x<2600) return Change;
-        if (y>=193 && y<=300) {
-            if (x>=920 && x<=1030) return Prev;
-            if (x>=1690 && x<=1800) return Next;
-            if (x>=1825 && x<=2040) return Save;
+        if (y>205 && y<410 && x>=2335 && x<2530) return Change;
+        if (y>=260 && y<=355) {
+            if (x>=1025 && x<=1120) return Prev;
+            if (x>=1125 && x<=1595) return ResetPreset;
+            if (x>=1600 && x<=1695) return Next;
+            if (x>=1725 && x<=1885) return Save;
         }
-        if (x>=2210 && x<=2540 && y>=1138 && y<=1286) return Character;
+        if (x>=2036 && x<=2280 && y>=1215 && y<=1335) return Character;
         for (int i : {Rasp,Growl,Auto,Creaking,Rattle}) {
             auto d=hardware[i];
             if (std::hypot(d.x-x,d.y-y)<d.r+20 ||
@@ -249,7 +260,7 @@ class ThroatRiotUI final : public UI {
     bool inGrip(double x,double y) const {
         if (usePlate()) {
             const double px=x*2720/getWidth(), py=y*1530/getHeight();
-            return px>=2440 && py>=1240 && px+py>=3880;
+            return px>=2420 && py>=1230 && px+py>=3760;
         }
         return x>=getWidth()-gripSize() && y>=getHeight()-gripSize();
     }
@@ -261,7 +272,7 @@ class ThroatRiotUI final : public UI {
         translate(padding(),0);
         scale(zoom(),zoom());
         box(0,0,700,550,0,dark);
-        label(78,34,"THROAT RIOT",18,amber);
+        label(61,34,"Whisky and Cigars",12,amber);
         label(562,34,"IN",12,dim);
         float p=std::clamp(1+std::log10(std::max(input,.0001f))/3,0.f,1.f);
         for (int i=0;i<16;++i) box(582+6*i,26,4,16,1,p*16>i?(i==15?amber:sea):track);
@@ -279,9 +290,7 @@ class ThroatRiotUI final : public UI {
             button(Prev,122,18,34,"‹");
             button(Next,363,18,34,"›");
             button(Save,410,18,104,"Save");
-            bool same=true;
-            for (unsigned i=0;i<Count;++i) same&=std::abs(v[i]-presets[preset].values[i])<.001f;
-            label(260,34,failed?"Save failed":same?presets[preset].name.c_str():"Custom",14);
+            presetLabel(260,34,194,14,ink);
             box(20,66,660,216,16,panel);
             box(349,100,2,146,1,track);
             drawDial(Rasp); drawDial(Growl);
@@ -306,6 +315,11 @@ class ThroatRiotUI final : public UI {
     void parameterChanged(uint32_t i,float value) override {
         if (i>=Count || v[i]==limit(i,value)) return;
         v[i]=limit(i,value);
+        // The host restores parameter values, not the editor's preset index.
+        if (!matches(presets[preset])) {
+            for (size_t j=0;j<presets.size();++j)
+                if (matches(presets[j])) {preset=int(j);break;}
+        }
         repaint();
     }
     void stateChanged(const char* key,const char* value) override {
@@ -315,12 +329,14 @@ class ThroatRiotUI final : public UI {
         if (legacy==value) return;
         legacy=value; confirm=false; selected=0; entry.clear(); repaint();
     }
-    static constexpr float led[]={.003981072f,.012589254f,.039810717f,.12589254f,.39810717f,.79432823f};
+    // Mono peak in dBFS: -54, -48, -42, -36, -30, -24, -18, -12, -6, -2.
+    static constexpr float led[]={.001995f,.003981f,.007943f,.015849f,.031623f,
+                                  .063096f,.125893f,.251189f,.501187f,.794328f};
     int inputLights(float peak) const {
         if (!usePlate())
             return int(std::ceil(16*std::clamp(1+std::log10(std::max(peak,.0001f))/3,0.f,1.f)));
         int lit=0;
-        for (auto threshold:led) lit+=(peak>threshold)+(peak>threshold*1.12f);
+        for (auto threshold:led) lit+=peak>threshold;
         return lit;
     }
     void uiIdle() override {
@@ -368,7 +384,7 @@ class ThroatRiotUI final : public UI {
             for (int i=1;i<=128;++i) {
                 auto name="User "+std::to_string(i);
                 std::error_code ec;
-                std::filesystem::create_hard_link(temp/"data",dir/(name+".throat-riot"),ec);
+                std::filesystem::create_hard_link(temp/"data",dir/(name+presetLocations[0].extension),ec);
                 if (ec==std::errc::file_exists) continue;
                 if (ec) return;
                 presets.push_back({name,v});
@@ -389,9 +405,9 @@ class ThroatRiotUI final : public UI {
             for (unsigned i=1;i<Count;++i) set(i,0);
         }
         if (id==Save) saveUser();
-        if (id==Prev || id==Next) {
+        if (id==Prev || id==Next || id==ResetPreset) {
             int n=int(presets.size());
-            preset=(preset+n+(id==Prev?-1:1))%n;
+            preset=id==ResetPreset?0:(preset+n+(id==Prev?-1:1))%n;
             for (unsigned i=0;i<Count;++i) set(i,presets[preset].values[i]);
         }
         repaint();
@@ -432,16 +448,19 @@ class ThroatRiotUI final : public UI {
         float px=float(e.pos.getX())*2720/getWidth(),py=float(e.pos.getY())*1530/getHeight();
         int id=usePlate()?plateHit(px,py):hit(x,y);
         if (id<0) return false;
-        entry.clear(); keyboard=false; selected=id; repaint();
-        if (id>=Count) {action(id);return true;}
+        entry.clear(); keyboard=false; selected=id==ResetPreset?Rasp:id; repaint();
+        if (id>=Count && id!=ResetPreset) {lastClick=-1;action(id);return true;}
         auto now=std::chrono::steady_clock::now();
         if (id==lastClick && now-stamp<std::chrono::milliseconds(330)) {
-            set(id,parameters[id].initial); lastClick=-1; return true;
+            if (id==ResetPreset) action(id);
+            else set(id,parameters[id].initial);
+            lastClick=-1; return true;
         }
         lastClick=id; stamp=now;
+        if (id==ResetPreset) return true;
         if (id==Character) {
-            if (usePlate() && px<2349) action(id);
-            else set(id,usePlate()?float(py>=1210):float(x>=519));
+            if (usePlate() && px<2138) action(id);
+            else set(id,usePlate()?float(py>=1274):float(x>=519));
         }
         else {drag=id; lastY=y; editParameter(id,true);}
         return true;
@@ -499,18 +518,18 @@ class ThroatRiotUI final : public UI {
         repaint(); return true;
     }
 public:
-    ThroatRiotUI() : UI(1088,612) {
+    WhiskyAndCigarsUI() : UI(1088,612) {
         loadSharedResources();
 
         setGeometryConstraints(800,450,true);
         const double scale=std::max(1.,getScaleFactor());
         setSize(uint(1088*scale),uint(612*scale));
-        for (bool previous : {false,true}) try {
-            auto dir=presetDirectory(previous);
+        for (const auto& location:presetLocations) try {
+            auto dir=presetDirectory(location);
             if (dir.empty() || !std::filesystem::is_directory(dir)) continue;
             std::vector<std::filesystem::path> paths;
             for (const auto& file:std::filesystem::directory_iterator(dir)) {
-                if (file.path().extension()==(previous ? ".rasp" : ".throat-riot") &&
+                if (file.path().extension()==location.extension &&
                     file.is_regular_file() && file.file_size()<=4096)
                     paths.push_back(file.path());
             }
@@ -524,11 +543,11 @@ public:
                 std::ifstream in(path,std::ios::binary);
                 Values data;
                 auto name=path.stem().u8string();
-                if (previous || name.rfind("User ",0)!=0) name="Imported "+std::to_string(presets.size()+1);
+                if (&location!=presetLocations || name.rfind("User ",0)!=0) name="Imported "+std::to_string(presets.size()+1);
                 if (readPreset(in,data)) presets.push_back({name,data});
             }
         } catch (const std::filesystem::filesystem_error&) {}
     }
 };
-UI* createUI() { return new ThroatRiotUI(); }
+UI* createUI() { return new WhiskyAndCigarsUI(); }
 END_NAMESPACE_DISTRHO

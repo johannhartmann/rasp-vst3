@@ -2,7 +2,7 @@
 
 ## GitHub release workflow
 
-Use [Prepare release](https://github.com/johannhartmann/throat-riot/actions/workflows/release.yml) on GitHub-hosted runners. The workflow reuses the platform builds, checks the two test installers, signs the verified bundles, then packages and verifies the signed installers. The release build uses the default DSP in the selected commit.
+Use [Prepare release](https://github.com/johannhartmann/whisky-and-cigars/actions/workflows/release.yml) on GitHub-hosted runners. The workflow reuses the platform builds, checks the two test installers, signs the verified bundles, then packages and verifies the signed installers. The release build uses the default DSP in the selected commit.
 
 | Trigger | Result |
 |---|---|
@@ -13,14 +13,14 @@ Use [Prepare release](https://github.com/johannhartmann/throat-riot/actions/work
 
 ### Repository setup
 
-Use [GitHub environments](https://github.com/johannhartmann/throat-riot/settings/environments). Restrict `windows-release` and `macos-release` to the main branch and version tags. Restrict `release` to version tags. Protect main and tag creation, updates and deletion. Require a release reviewer where supported. Only the draft job requests write access to contents. Only the Windows signing job requests an OIDC token.
+Use [GitHub environments](https://github.com/johannhartmann/whisky-and-cigars/settings/environments). Restrict `windows-release` and `macos-release` to the main branch and version tags. Restrict `release` to version tags. Protect main and tag creation, updates and deletion. Require a release reviewer where supported. Only the draft job requests write access to contents. Only the Windows signing job requests an OIDC token.
 
 **Windows.** In `windows-release`, set these Actions variables to match the Microsoft Artifact Signing profile.
 
 - `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `AZURE_CLIENT_ID`
 - `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_CERT_PROFILE`, `AZURE_SIGNING_PUBLISHER` (exact certificate simple name)
 
-Use an Azure identity with the Artifact Signing Certificate Profile Signer role scoped to the signing profile. Configure federated trust for issuer `https://token.actions.githubusercontent.com`, audience `api://AzureADTokenExchange` and this repository's [GitHub OIDC subject](https://docs.github.com/en/actions/reference/security/oidc). Read `sub_claim_prefix` from `GET /repos/johannhartmann/throat-riot/actions/oidc/customization/sub` and append `:environment:windows-release`. At setup the immutable subject is `repo:johannhartmann@200804/throat-riot@1517812583:environment:windows-release`. A trust rule for another repository does not cover this one. No Windows private key goes to GitHub. The job verifies the pinned Microsoft client digest, signs each of the three DLLs and Setup, checks publisher and timestamp, then runs the isolated installer test.
+Use an Azure identity with the Artifact Signing Certificate Profile Signer role scoped to the signing profile. Configure federated trust for issuer `https://token.actions.githubusercontent.com`, audience `api://AzureADTokenExchange` and this repository's [GitHub OIDC subject](https://docs.github.com/en/actions/reference/security/oidc). Read `sub_claim_prefix` from `GET /repos/johannhartmann/whisky-and-cigars/actions/oidc/customization/sub` and append `:environment:windows-release`. After a repository rename, check the Azure federated credential against the returned prefix before signing. The verified subject for this repository is `repo:johannhartmann@200804/whisky-and-cigars@1517812583:environment:windows-release`. A trust rule for another repository does not cover this one. No Windows private key goes to GitHub. The job verifies the pinned Microsoft client digest, signs each of the three DLLs and Setup, checks publisher and timestamp, then runs the isolated installer test.
 
 **macOS.** In `macos-release`, set five Actions secrets.
 
@@ -36,8 +36,8 @@ Open the successful run and download the following Actions artifacts within seve
 
 | Artifact | Unsigned test file | Checks |
 |---|---|---|
-| `installer-Windows` | `throat-riot-X.Y.Z-Windows-unsigned-Setup.exe` | Install, upgrade, backup, conflicting installations and byte comparison on x64 and Arm. Native hosts check x64, ARM64 and Arm64EC. |
-| `installer-macOS-universal` | `throat-riot-X.Y.Z-macOS-universal-unsigned.pkg` | Expand the PKG and compare the payload with the universal bundle tested on Intel and Apple Silicon. |
+| `installer-Windows` | `whisky-and-cigars-X.Y.Z-Windows-unsigned-Setup.exe` | Install, upgrade, backup, conflicting installations and byte comparison on x64 and Arm. Native hosts check x64, ARM64 and Arm64EC. |
+| `installer-macOS-universal` | `whisky-and-cigars-X.Y.Z-macOS-universal-unsigned.pkg` | Expand the PKG and compare the payload with the universal bundle tested on Intel and Apple Silicon. |
 
 The signed artifacts are `signed-Windows` and `signed-macOS`. A failed run can still contain partial artifacts. Check the entire run before testing. Never publish the unsigned installers.
 
@@ -45,8 +45,8 @@ The signed artifacts are `signed-Windows` and `signed-macOS`. A failed run can s
 
 1. Review the [acceptance checklist](#acceptance-before-tagging). Update the version in CMake and the first section of [CHANGELOG.md](CHANGELOG.md) together. The release description comes from that section.
 2. Run a signed rehearsal on main and verify both installers on clean machines. Run `python scripts/release_info.py --tag vX.Y.Z` using the actual version.
-3. On the approved commit create an annotated tag with `git tag -a vX.Y.Z -m "Throat Riot X.Y.Z"` and push just that tag with `git push origin vX.Y.Z`. Review the tag run and any environment approval requests.
-4. Verify the draft contains exactly `throat-riot-X.Y.Z-Windows-Setup.exe`, `throat-riot-X.Y.Z-macOS-universal.pkg` and `SHA256SUMS`. Download the files, run `shasum -a 256 -c SHA256SUMS`, check the signatures and test the installers. Publish the draft manually after approval. Keep a failed candidate unpublished.
+3. On the approved commit create an annotated tag with `git tag -a vX.Y.Z -m "Whisky and Cigars X.Y.Z"` and push just that tag with `git push origin vX.Y.Z`. Review the tag run and any environment approval requests.
+4. Verify the draft contains exactly `whisky-and-cigars-X.Y.Z-Windows-Setup.exe`, `whisky-and-cigars-X.Y.Z-macOS-universal.pkg` and `SHA256SUMS`. Download the files, run `shasum -a 256 -c SHA256SUMS`, check the signatures and test the installers. Publish the draft manually after approval. Keep a failed candidate unpublished.
 
 ## Local packaging for development
 
@@ -54,12 +54,12 @@ The following commands reproduce packaging locally. They are optional for the Gi
 
 ## Windows
 
-Install `pefile` with `python -m pip install pefile==2024.8.26`. Extract each Windows artifact into its own directory. Each must contain a complete `throat-riot.vst3`. For an unsigned x64 build run `python scripts/package.py build/win/bin/throat-riot.vst3 --out build/local`. Choose a new output directory.
+Install `pefile` with `python -m pip install pefile==2024.8.26`. Extract each Windows artifact into its own directory. Each must contain a complete `whisky-and-cigars.vst3`. For an unsigned x64 build run `python scripts/package.py build/win/bin/whisky-and-cigars.vst3 --out build/local`. Choose a new output directory.
 
-CI packs the three individual modules together as `throat-riot-Windows-combined`. Each native Windows host first loads its individual package and then this shared archive. Checksum, PE features and actually loaded path must be correct. The following commands check the unsigned package with the three local build directories.
+CI packs the three individual modules together as `whisky-and-cigars-Windows-combined`. Each native Windows host first loads its individual package and then this shared archive. Checksum, PE features and actually loaded path must be correct. The following commands check the unsigned package with the three local build directories.
 
 ```powershell
-$sources = @('build/win/bin/throat-riot.vst3','--arm64','build/arm64/bin/throat-riot.vst3','--arm64ec','build/arm64ec/bin/throat-riot.vst3')
+$sources = @('build/win/bin/whisky-and-cigars.vst3','--arm64','build/arm64/bin/whisky-and-cigars.vst3','--arm64ec','build/arm64ec/bin/whisky-and-cigars.vst3')
 python scripts/package.py @sources --out build/combined
 $zip = (Get-ChildItem build/combined -Filter '*.zip' -File).FullName
 python tests/check_package.py @sources --archive $zip
@@ -82,26 +82,26 @@ For [Microsoft Artifact Signing](https://learn.microsoft.com/en-us/azure/artifac
 python scripts/package.py @sources --dlib $env:SIGN_DLIB --metadata $env:SIGN_METADATA --timestamp $env:SIGN_TIMESTAMP --installer $compiler --out build/signed
 ```
 
-The script signs and verifies all three modules before building the installer, then signs and verifies Setup itself. A failure or warning from `signtool verify /pa /all /tw` fails the command. The EXE and manifest are in `build/signed/installer`. Test with `python tests/windows_installer.py build/signed/installer build/signed/throat-riot.vst3` on clean systems. On Arm record the Cubase process architecture and confirm it loaded the Arm64EC module.
+The script signs and verifies all three modules before building the installer, then signs and verifies Setup itself. A failure or warning from `signtool verify /pa /all /tw` fails the command. The EXE and manifest are in `build/signed/installer`. Test with `python tests/windows_installer.py build/signed/installer build/signed/whisky-and-cigars.vst3` on clean systems. On Arm record the Cubase process architecture and confirm it loaded the Arm64EC module.
 
 ### Internal signing test without release credentials
 
 ```powershell
 python tests/test_signing.py
-pwsh -NoProfile -File tests/signing.ps1 -Bundle build/combined/throat-riot.vst3
+pwsh -NoProfile -File tests/signing.ps1 -Bundle build/combined/whisky-and-cigars.vst3
 ```
 
 Python tests mock signing and failed timestamp verification. The PowerShell probe uses an ephemeral in-memory key on three copies inside `build/TEST-ONLY-…`. It checks signers, PE format and the expected trust failure. It leaves the certificate store unchanged and uses no timestamp or signing service. Release acceptance still requires the real signing identity.
 
 ## macOS
 
-Use the universal bundle from `throat-riot-macOS-arm64` tested by both native hosts. Match its SHA-256 to both logs before signing. Set `APP_SIGN_ID` and `PKG_SIGN_ID` to the respective Developer ID identities and `NOTARY_PROFILE` to the configured notarytool keychain profile. Keep secrets in the keychain.
+Use the universal bundle from `whisky-and-cigars-macOS-arm64` tested by both native hosts. Match its SHA-256 to both logs before signing. Set `APP_SIGN_ID` and `PKG_SIGN_ID` to the respective Developer ID identities and `NOTARY_PROFILE` to the configured notarytool keychain profile. Keep secrets in the keychain.
 
 ```sh
-bash scripts/package-mac.sh build/mac/bin/throat-riot.vst3 build/signed-mac
+bash scripts/package-mac.sh build/mac/bin/whisky-and-cigars.vst3 build/signed-mac
 ```
 
-For a rehearsal only, use `bash scripts/package-mac.sh --unsigned build/mac/bin/throat-riot.vst3 build/test-mac`. The default command requires both identities and the notary profile. Check the signed installer on Apple Silicon and Intel via Gatekeeper. Test the installed version in both native hosts.
+For a rehearsal only, use `bash scripts/package-mac.sh --unsigned build/mac/bin/whisky-and-cigars.vst3 build/test-mac`. The default command requires both identities and the notary profile. Check the signed installer on Apple Silicon and Intel via Gatekeeper. Test the installed version in both native hosts.
 
 ## Acceptance before tagging
 

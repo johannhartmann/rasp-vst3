@@ -7,12 +7,12 @@
 Run from the repository root with the usual [build prerequisites](../README.md) and NumPy and SciPy. These commands use a single-configuration Ninja build. With a multi-configuration generator add `--config Release` and use the executable under `Release`. Omit the .exe suffix on macOS.
 
 ```powershell
-cmake -S . -B build/vocal12 -G Ninja -DCMAKE_BUILD_TYPE=Release -DTHROAT_RIOT_VOCAL_MODEL=ON -DBUILD_TESTING=ON
+cmake -S . -B build/vocal12 -G Ninja -DCMAKE_BUILD_TYPE=Release -DWHISKY_AND_CIGARS_VOCAL_MODEL=ON -DBUILD_TESTING=ON
 cmake --build build/vocal12
-cmake --build build/vocal12 --target throat-riot-probe
+cmake --build build/vocal12 --target whisky-and-cigars-probe
 ctest --test-dir build/vocal12 -C Release --output-on-failure
-python research/vocal_probe.py build/vocal12/throat-riot-probe.exe --controls --frames --out build/vowel-study
-python tests/check_vst.py build/vocal12/bin/throat-riot.vst3 --vocal-model
+python research/vocal_probe.py build/vocal12/whisky-and-cigars-probe.exe --controls --frames --out build/vowel-study
+python tests/check_vst.py build/vocal12/bin/whisky-and-cigars.vst3 --vocal-model
 ```
 
 The last command needs the signal-test environment. Append `--host PATH --arch x86_64-win` for the native Windows x64 test host. The baseline uses the normal CMake options without the experimental flag. The offline probe contains both engines independently of the flag. The wide core at 48 kHz takes 66 samples. The plug-in pads that path to the historical 96 samples. The old single-knob engine stays on the original path.
@@ -27,7 +27,7 @@ Pass additional mono 48 kHz WAV files after the probe path to replace the bundle
 
 The table below records the first experiment. Use `previous-rasp` for that combined build, `v2` for the connected Rasp revision, `v3` for the third pass and `candidate` for the latest experiment.
 
-Repeat `--variant` in the probe command to compare any subset. Use `--probe build/vocal12/throat-riot-probe.exe --variant memory` with [voice_trials.py](../docs/voice-lab.md#blind-listening-with-private-human-vocals) for one blind comparison against the baseline. Use the VST3 bundle instead of the probe for host acceptance.
+Repeat `--variant` in the probe command to compare any subset. Use `--probe build/vocal12/whisky-and-cigars-probe.exe --variant memory` with [voice_trials.py](../docs/voice-lab.md#blind-listening-with-private-human-vocals) for one blind comparison against the baseline. Use the VST3 bundle instead of the probe for host acceptance.
 
 | Issues | Conditions and decisions |
 | --- | --- |
@@ -86,7 +86,7 @@ The original measurements above describe the first 24 kHz candidate. Use `--vari
 Use the same mono WAV at 48 kHz on both sides. Replace the example input with a local high vocal to exercise the transition. The Ah fixture mostly stays below the transition.
 
 ```powershell
-python tests/voice_trials.py examples/input/ahh.wav --probe build/vocal12/throat-riot-probe.exe --against previous-rasp --variant v2 --effect rasp --depth 55 --depth 75 --out build/legato-comparison
+python tests/voice_trials.py examples/input/ahh.wav --probe build/vocal12/whisky-and-cigars-probe.exe --against previous-rasp --variant v2 --effect rasp --depth 55 --depth 75 --out build/legato-comparison
 ```
 
 On the 2.4–5.1 s excerpt that prompted the revision, the 10th percentile of effect energy relative to dry in active 10 ms frames rose from −40.9 to −32.1 dB at 75% Rasp. The 90th percentile changed from −12.4 to −11.2 dB. The effect now recedes less on connected notes. Across four high takes the difference signal grew 1.1–1.9 dB at equal settings. This is a potential preference bias even with equal playback loudness.
@@ -120,8 +120,8 @@ The ten-minute paced test ran without parallel builds or renders at 48 kHz with 
 The probe now exposes pulse concentration, the expression envelope before limiting, active Rasp and Growl, and the shifted resonance frequencies. Rebuild the probe together with the Python reader. These signals describe a model of singing. The resonance estimates summarize broad LPC regions and are unreliable when only a few harmonics are present.
 
 ```powershell
-python research/vocal_probe.py build/vocal12/throat-riot-probe.exe --variant v2 --variant flat-source --variant excitation --variant resonant --variant phrasing --variant v3 --frames --trace --out build/source-ablation
-python tests/voice_trials.py examples/input/ahh.wav --bundle build/vocal12/bin/throat-riot.vst3 --depth 65 --match-residual --effect rasp --effect growl --out build/source-blind
+python research/vocal_probe.py build/vocal12/whisky-and-cigars-probe.exe --variant v2 --variant flat-source --variant excitation --variant resonant --variant phrasing --variant v3 --frames --trace --out build/source-ablation
+python tests/voice_trials.py examples/input/ahh.wav --bundle build/vocal12/bin/whisky-and-cigars.vst3 --depth 65 --match-residual --effect rasp --effect growl --out build/source-blind
 ```
 
 ### Blind listening and limitations
@@ -150,7 +150,7 @@ A separate fixed-depth session contains 36 Rasp and Growl pairs at 50%, 75% and 
 
 The wide LPC calculation accumulates adjacent lags together while preserving sample order within each lag. This allows vectorization. The new resonators retune once per twelve internal samples. The 30-second ASIO4ALL checks at 48 kHz reported no processing or callback overruns and no xruns. At 128 and 64 frames the respective processing p99 values were 160.3 and 88.6 µs. There were 3 and 39 callback gaps over two blocks, including one gap of 12.9 ms at 64 frames. The ASIO driver reported an output latency of 8.75 ms at 64 frames.
 
-At 48 kHz, `throat-riot-modern --paced` processed 450,000 blocks of 64 samples over ten minutes. It recorded zero allocations, 53.4 µs median, 113.6 µs p99, 202.8 µs p99.9, 1,976.4 µs maximum and 357 late completions relative to the schedule. Two processing times exceeded 1,333.3 µs. Both took more thread cycles than the 99.9th percentile of 487,442 cycles. Windows thread cycle counts are diagnostic and cannot establish the cause. The command intentionally fails on any budget miss. The last run had 17 misses, but these were separate runs under uncontrolled system load. The low-buffer target remains open.
+At 48 kHz, `whisky-and-cigars-modern --paced` processed 450,000 blocks of 64 samples over ten minutes. It recorded zero allocations, 53.4 µs median, 113.6 µs p99, 202.8 µs p99.9, 1,976.4 µs maximum and 357 late completions relative to the schedule. Two processing times exceeded 1,333.3 µs. Both took more thread cycles than the 99.9th percentile of 487,442 cycles. Windows thread cycle counts are diagnostic and cannot establish the cause. The command intentionally fails on any budget miss. The last run had 17 misses, but these were separate runs under uncontrolled system load. The low-buffer target remains open.
 
 ## Fourth pass on texture identity
 
@@ -208,7 +208,7 @@ The local full-phrase session has six singers, two per register, 50% and 75% of 
 The Striking and Growl experiments are selectable in the offline probe. Run `tests/voice_trials.py` with the human input paths, a fresh output directory and the following options to compare it to pass four. This is separate from the VST3.
 
 ```text
---probe build/vocal12/throat-riot-probe.exe --against candidate --variant surge --effect striking --depth 50 --depth 75 --match-residual
+--probe build/vocal12/whisky-and-cigars-probe.exe --against candidate --variant surge --effect striking --depth 50 --depth 75 --match-residual
 ```
 
 All listening here uses previously heard human voices. I randomized the side assignment, saved preferences before revealing the order and used dry, A and B in sequence. These are short development comparisons by one assistant. The tests of one named effect do not measure identification. I also made choices on identical pairs. Treat small differences as inconclusive. The [acceptance criteria](AUTHENTICITY_PLAN.md) still require new singers and independent review.
@@ -262,7 +262,7 @@ Windows x64 CTest and native VST3 signal tests passed in both builds. The experi
 ### Reproduce the measurement
 
 ```powershell
-python research/vocal_probe.py build/vocal12/throat-riot-probe.exe research/references/emvd/Singer22_ClearVoice_High_u.wav research/references/emvd/Singer3_ClearVoice_High_a.wav research/references/emvd/Singer14_ClearVoice_Mid_i.wav examples/input/ahh.wav --growl 75 --variant candidate --variant balance --pulse-at 0.75 --out build/growl-pulse
+python research/vocal_probe.py build/vocal12/whisky-and-cigars-probe.exe research/references/emvd/Singer22_ClearVoice_High_u.wav research/references/emvd/Singer3_ClearVoice_High_a.wav research/references/emvd/Singer14_ClearVoice_Mid_i.wav examples/input/ahh.wav --growl 75 --variant candidate --variant balance --pulse-at 0.75 --out build/growl-pulse
 ```
 
 The optional `--pulse-at` selects a 250 ms window starting at the given time in seconds. Band-pass each recording, take the magnitude of the analytic signal and resample each envelope to 1 kHz. Normalize each by its Hann-weighted mean. Select the same frequency for all bands by summing squared modulation depth between 32 and 103 Hz. The four depth columns give sinusoidal amplitude relative to mean envelope, stored as ratios. Ignore bands more than 60 dB down. A strong harmonic beating pattern can also create a peak. The depth measures neither the tissue involved nor authenticity. The controls include silence and a 25% modulation at 55 Hz.

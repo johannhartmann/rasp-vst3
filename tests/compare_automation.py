@@ -1,4 +1,4 @@
-"""Compare two Throat Riot builds under the same six-parameter ride as the ASIO probe."""
+"""Compare two Whisky and Cigars builds under the same six-parameter ride as the ASIO probe."""
 import argparse
 from hashlib import sha256
 import json

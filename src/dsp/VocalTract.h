@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstddef>
 
-namespace throat_riot {
+namespace whisky_and_cigars {
 
 // Read broad formant regions from the LPC polynomial already computed by
 // the processor. A centroid over a region moves more gently than its peak bin.
@@ -52,7 +52,7 @@ class VocalTract {
     float f1Hz=550, f2Hz=1500, support=0, reliability=0;
     int refresh=0;
     float amount=0;
-#ifdef THROAT_RIOT_TRACE
+#ifdef WHISKY_AND_CIGARS_TRACE
 public:
     float movement=0, applied1=0, applied2=0;
     std::array<float,4> resonances() const noexcept {
@@ -108,7 +108,7 @@ public:
             f1Moved.tune(tau*dt*f1Hz*shift1);
             f2Dry.tune(tau*dt*f2Hz);
             f2Moved.tune(tau*dt*f2Hz*shift2);
-#ifdef THROAT_RIOT_TRACE
+#ifdef WHISKY_AND_CIGARS_TRACE
             applied1=f1Hz*shift1;
             applied2=f2Hz*shift2;
 #endif
@@ -116,7 +116,7 @@ public:
         return reliability*((f1Moved.run(x)-f1Dry.run(x))+.65f*(f2Moved.run(x)-f2Dry.run(x)));
     }
     void clearColour() noexcept {
-#ifdef THROAT_RIOT_TRACE
+#ifdef WHISKY_AND_CIGARS_TRACE
         movement=0;
 #endif
         body.init(550,std::exp(-tau*dt*105));
@@ -190,7 +190,7 @@ public:
         reliable*=std::clamp(1-change/490.f,0.f,1.f);
         amount+=dt*18*(pressure*reliable-amount);
         const float displacement=shift*amount*(growl-.23f*rasp);
-#ifdef THROAT_RIOT_TRACE
+#ifdef WHISKY_AND_CIGARS_TRACE
         movement=displacement;
 #endif
         float width=damping*amount*rasp;

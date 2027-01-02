@@ -1,4 +1,4 @@
-#include "ThroatRiotDSP.h"
+#include "WhiskyAndCigarsDSP.h"
 
 #include <cmath>
 #include <cstdio>
@@ -41,7 +41,7 @@ CyclePower measureCycles(const std::vector<float>& audio, int rate, int groups) 
 }
 
 bool checkRate(int rate) {
-    ThroatRiotDSP processor;
+    WhiskyAndCigarsDSP processor;
     processor.prepare(rate);
     const int latency = processor.latencySamples();
     if (latency < 0 || latency > rate / 20) return false;

@@ -163,7 +163,7 @@ and then run native DSP/host tests.
 
 ## Reference to the existing code
 
-In `src/ThroatRiotDSP.h` Displacement `raspDifference()` Currently Pulse and Changed
+In `src/WhiskyAndCigarsDSP.h` Displacement `raspDifference()` Currently Pulse and Changed
 their flanks. Previous listening tests reported a pulse time shift
 electrical impression; this is a user finding from previous attempts, not
 new CVT measurement result. `growlDifference()` combined third modulation with

@@ -1,6 +1,6 @@
 # Can the singer plausibly be making this sound?
 
-Start from Throat Riot 0.9.10 at `7f559a4`. The [previous scores](../docs/voice-lab.md#0910-listening-notes) average five criteria at moderate settings. Retire that average as the target for sound design. Judge each texture by its audible resemblance to a singer performing the intended effect. Record melody, intelligibility, placement and technical defects separately.
+Start from Whisky and Cigars 0.9.10 at `7f559a4`. The [previous scores](../docs/voice-lab.md#0910-listening-notes) average five criteria at moderate settings. Retire that average as the target for sound design. Judge each texture by its audible resemblance to a singer performing the intended effect. Record melody, intelligibility, placement and technical defects separately.
 
 ## 1. Freeze a fair comparison
 

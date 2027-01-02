@@ -4,7 +4,7 @@
 #include <atomic>
 #include <cmath>
 
-namespace throat_riot {
+namespace whisky_and_cigars {
 enum Param : unsigned { Rasp, Growl, Creaking, Rattle, Character, Auto, Count };
 inline constexpr unsigned Bypass=Count, HostCount=Count+1;
 struct Parameter { const char *name, *key; float maximum, initial; };

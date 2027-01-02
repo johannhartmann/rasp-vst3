@@ -30,10 +30,10 @@ These are three gestures by one singer. No sung Creaking was calibrated from thi
 ## Reproduce the comparison
 
 ```sh
-cmake -S . -B build/phonation -G Ninja -DCMAKE_BUILD_TYPE=Release -DTHROAT_RIOT_PHONATION=ON -DBUILD_TESTING=ON
-cmake --build build/phonation --target all throat-riot-probe
+cmake -S . -B build/phonation -G Ninja -DCMAKE_BUILD_TYPE=Release -DWHISKY_AND_CIGARS_PHONATION=ON -DBUILD_TESTING=ON
+cmake --build build/phonation --target all whisky-and-cigars-probe
 ctest --test-dir build/phonation --output-on-failure
-python research/vocal_probe.py build/phonation/throat-riot-probe.exe examples/input/ahh.wav --variant candidate --variant physics --rasp 75 --growl 75 --creaking 75 --rattle 75 --pulse-at 0.75 --out build/phonation-check
+python research/vocal_probe.py build/phonation/whisky-and-cigars-probe.exe examples/input/ahh.wav --variant candidate --variant physics --rasp 75 --growl 75 --creaking 75 --rattle 75 --pulse-at 0.75 --out build/phonation-check
 ```
 
 Use the executable without the suffix on Unix. The probe expects mono 48 kHz WAVs. The individual variants are `feedback`, `doublet`, `split`, `alignment`, `cluster`, `fixed` and `landing`. Compare the Growl variants with `balance`. The fixed filter controls centre frequency and spacing. It does not guarantee identical average brightness.

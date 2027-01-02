@@ -9,7 +9,7 @@
 template<int Hz> void measure(std::vector<float> x,const std::string& prefix) {
     Variant<Hz> dsp;
     dsp.prepare(48000);
-    throat_riot::Values v{.55f,.58f,0,0,0,0};
+    whisky_and_cigars::Values v{.55f,.58f,0,0,0,0};
     const int delay=dsp.latencySamples();
     const auto frames=x.size();
     x.resize(frames+delay+480);

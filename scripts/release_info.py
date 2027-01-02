@@ -12,7 +12,7 @@ def main():
     parser.add_argument("--version", action="store_true", help="Print the validated version only")
     args = parser.parse_args()
     cmake = (ROOT / "CMakeLists.txt").read_text(encoding="utf-8")
-    match = re.search(r"^project\(throat-riot VERSION (\d+\.\d+\.\d+)\b", cmake, re.M)
+    match = re.search(r"^project\(whisky-and-cigars VERSION (\d+\.\d+\.\d+)\b", cmake, re.M)
     if not match:
         parser.error("Cannot find project version in CMakeLists.txt")
     version = match[1]

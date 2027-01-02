@@ -22,7 +22,7 @@ def check(directory, source):
     with TemporaryDirectory(prefix='Installer test ', dir=directory.resolve()) as tmp:
         root = Path(tmp)
         vst = root/'Programs/Common/VST3'
-        installed = vst/'throat-riot.vst3'
+        installed = vst/'whisky-and-cigars.vst3'
 
         def run(success=True):
             # NSIS requires /D to be the last argument, unquoted even with spaces.
@@ -36,9 +36,20 @@ def check(directory, source):
         (installed/'old.txt').write_text('previous version')
         previous = files(installed)
         run()
-        backup, = (root/'throat-riot/Backups').glob('*/throat-riot.vst3')
+        backup, = (root/'whisky-and-cigars/Backups').glob('*/whisky-and-cigars.vst3')
         if files(backup) != previous:
             raise ValueError('Incomplete backup')
+        # All three module names have the same class ID. Exercise a rename
+        # update with the previous Windows bundle and module layout.
+        old = vst/'throat-riot.vst3'
+        installed.rename(old)
+        for module in (old/'Contents').glob('*-win/whisky-and-cigars.vst3'):
+            module.rename(module.with_name(old.name))
+        previous = files(old)
+        run()
+        backup, = (root/'whisky-and-cigars/Backups').glob('*/throat-riot.vst3')
+        if old.exists() or files(backup) != previous:
+            raise ValueError('Incomplete rename update')
         legacy = vst/'Rasp.vst3'
         legacy.mkdir()
         (legacy/'keep.txt').write_text('unknown content')

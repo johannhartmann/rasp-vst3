@@ -1,15 +1,15 @@
 [CmdletBinding()]
 param(
-    [string]$Bundle = "$PSScriptRoot\..\build\win\bin\throat-riot.vst3",
+    [string]$Bundle = "$PSScriptRoot\..\build\win\bin\whisky-and-cigars.vst3",
     [switch]$Update,
     [switch]$AllUsers
 )
 $ErrorActionPreference = 'Stop'
 $source = (Resolve-Path -LiteralPath $Bundle).Path
 $name = Split-Path -Leaf $source
-# Both names have the same VST3 class ID. Allow an old backup for rollback.
-$names = @('throat-riot.vst3','Rasp.vst3')
-if ($name -notin $names) { throw 'Expected throat-riot.vst3 bundle' }
+# All three names have the same VST3 class ID. Allow an old backup for rollback.
+$names = @('whisky-and-cigars.vst3','throat-riot.vst3','Rasp.vst3')
+if ($name -notin $names) { throw 'Expected whisky-and-cigars.vst3 bundle' }
 $platform = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString()
 $arch = switch ($platform) {
     'X64' { 'x86_64-win' }
@@ -39,7 +39,7 @@ foreach ($candidate in $names) {
 }
 if ($installed) {
     if ($source -eq $installed) { throw 'Source is the installed bundle' }
-    if (!$Update) { throw 'Throat Riot exists. Close hosts and use -Update to back up and replace it.' }
+    if (!$Update) { throw 'Whisky and Cigars exists. Close hosts and use -Update to back up and replace it.' }
     if ((Get-Item -LiteralPath $installed).Attributes -band [IO.FileAttributes]::ReparsePoint) {
         throw 'Will not update a junction'
     }
@@ -52,7 +52,7 @@ if ($installed) {
 New-Item -ItemType Directory -Force -Path $root | Out-Null
 $root = (Resolve-Path -LiteralPath $root).Path
 $target = Join-Path $root $name
-$stage = Join-Path (Split-Path -Parent $root) ('throat-riot-stage-' + [guid]::NewGuid().ToString('N'))
+$stage = Join-Path (Split-Path -Parent $root) ('whisky-and-cigars-stage-' + [guid]::NewGuid().ToString('N'))
 if ($stage.StartsWith($source+'\',[StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid source directory' }
 $files = Get-ChildItem -LiteralPath $source -Force -Recurse
 foreach ($file in $files) {
@@ -67,7 +67,7 @@ foreach ($file in $files) {
     }
 }
 if ($installed) {
-    $backup = Join-Path $env:LOCALAPPDATA ('throat-riot\Backups\' + (Get-Date -Format yyyyMMdd-HHmmss-fffffff))
+    $backup = Join-Path $env:LOCALAPPDATA ('whisky-and-cigars\Backups\' + (Get-Date -Format yyyyMMdd-HHmmss-fffffff))
     New-Item -ItemType Directory -Path $backup | Out-Null
     $previous = Join-Path (Resolve-Path -LiteralPath $backup).Path (Split-Path -Leaf $installed)
     [IO.Directory]::Move($installed,$previous)

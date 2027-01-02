@@ -4,7 +4,7 @@
 #include <cmath>
 #include <cstdint>
 
-namespace throat_riot {
+namespace whisky_and_cigars {
 
 // Fixed for a rendering pass. No host parameters or audio-thread reconfiguration.
 struct Model {

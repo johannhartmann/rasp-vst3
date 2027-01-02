@@ -7,7 +7,7 @@ set -euo pipefail
 : "${NOTARY_KEY_ID:?Missing key ID}"
 : "${NOTARY_ISSUER:?Missing issuer}"
 umask 077
-work=$(mktemp -d "$RUNNER_TEMP/throat-riot.XXXXXXXX")
+work=$(mktemp -d "$RUNNER_TEMP/whisky-and-cigars.XXXXXXXX")
 kc="$work/signing.keychain-db"
 original=()
 while IFS= read -r path; do
@@ -35,4 +35,4 @@ export APP_SIGN_ID PKG_SIGN_ID
 printf '%s' "$NOTARY_KEY_P8" | base64 -D > "$work/key.p8"
 unset NOTARY_KEY_P8 MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD
 export NOTARY_KEY_PATH="$work/key.p8"
-bash scripts/package-mac.sh unpacked/throat-riot.vst3 signed
+bash scripts/package-mac.sh unpacked/whisky-and-cigars.vst3 signed

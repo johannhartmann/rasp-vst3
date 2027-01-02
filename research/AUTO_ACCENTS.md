@@ -1,6 +1,6 @@
 # Voice-driven Auto for Rasp and Growl
 
-**Recommendation for Throat Riot 0.9.9** — Keep the early Growl and later Rasp as a starting contour. Let a singer ask for a second accent by leaning into a connected vowel. Leave room for soft, sustained grain without a roll. The experiment below measures the existing live controls and tests one additional cue offline. It leaves the plug-in unchanged.
+**Recommendation for Whisky and Cigars 0.9.9** — Keep the early Growl and later Rasp as a starting contour. Let a singer ask for a second accent by leaning into a connected vowel. Leave room for soft, sustained grain without a roll. The experiment below measures the existing live controls and tests one additional cue offline. It leaves the plug-in unchanged.
 
 ## How singers place roughness
 
@@ -16,7 +16,7 @@ These are individual examples and teaching descriptions. Rasp and Growl here nam
 
 ## What the current controls can express
 
-[ThroatRiotDSP.h](../src/ThroatRiotDSP.h) derives a shared gate from dry tracking, local periodicity, onset and level. [Motion.h](../src/dsp/Motion.h) bridges gaps up to 55 ms. Both Auto gains depend on elapsed voiced time, the same short-term drive and the gate. At full Auto, once elapsed time reaches one second, their targets reduce to
+[WhiskyAndCigarsDSP.h](../src/WhiskyAndCigarsDSP.h) derives a shared gate from dry tracking, local periodicity, onset and level. [Motion.h](../src/dsp/Motion.h) bridges gaps up to 55 ms. Both Auto gains depend on elapsed voiced time, the same short-term drive and the gate. At full Auto, once elapsed time reaches one second, their targets reduce to
 
 ```text
 activeRasp  = raspKnob  × gate × drive × 0.750

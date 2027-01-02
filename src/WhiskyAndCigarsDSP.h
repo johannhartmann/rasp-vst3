@@ -136,7 +136,7 @@ class VoiceProcessor {
         if (modern) {
             const int last=(compareLength-1)*pitchStride+maxLag+1;
             for (int i=0;i<=last;++i) pitchSnapshot[i]=pitchAudio.at(i);
-            throat_riot::pitchSums(pitchSnapshot.data(),compareLength,pitchStride,motion.model.yin ? 1 : minLag-1,maxLag+1,
+            whisky_and_cigars::pitchSums(pitchSnapshot.data(),compareLength,pitchStride,motion.model.yin ? 1 : minLag-1,maxLag+1,
                             pitchCross.data(),pitchEnergy.data());
         }
         float strongest = 0, running=0;
@@ -317,14 +317,14 @@ class VoiceProcessor {
         return amplitude * warped - source + 1.15f * drive * secondary;
     }
 
-    throat_riot::MotionModel<order> motion;
-#ifdef THROAT_RIOT_TRACE
-    throat_riot::Synthesis<order> referenceFilter;
+    whisky_and_cigars::MotionModel<order> motion;
+#ifdef WHISKY_AND_CIGARS_TRACE
+    whisky_and_cigars::Synthesis<order> referenceFilter;
     float reconstructionError=0;
     float probeDelta=0;
     bool probeReplay=false;
 #endif
-    float transform(float sample, const throat_riot::Values* controls) noexcept {
+    float transform(float sample, const whisky_and_cigars::Values* controls) noexcept {
         speech.push(sample);
         const float pre = sample - (motion.model.tilt ? .92f : .78f) * previousInput;
         previousInput = sample;
@@ -373,14 +373,14 @@ class VoiceProcessor {
             if (motion.model.align) coefficients[head]=k;
             const auto& synced=motion.model.align ? coefficients[(head-baseDelay)&31u] : k;
             head=(head+1)&31u;
-#ifdef THROAT_RIOT_TRACE
+#ifdef WHISKY_AND_CIGARS_TRACE
             reconstructionError=referenceFilter.run(source+probeDelta,synced,0,0,motion.model.tilt ? .92f : .78f)-original;
             // Offline only. Full band = reconstructed carrier + the dry
             // complement outside the analysis band. Keep dry pitch tracking.
             if (probeReplay) return reconstructionError;
 #endif
             float live=localConfidence;
-            if (motion.model.physics & throat_riot::Model::Doublet) {
+            if (motion.model.physics & whisky_and_cigars::Model::Doublet) {
                 // Use the existing lookahead to close before a cut to silence
                 // or room tone. Ignore brief zero crossings and let isolated
                 // noise samples reopen the gate by at most one step.
@@ -412,7 +412,7 @@ class VoiceProcessor {
     }
 
 public:
-    void prepare(double sampleRate, throat_riot::Model model={}) {
+    void prepare(double sampleRate, whisky_and_cigars::Model model={}) {
         motion.model=model;
         const float fs = static_cast<float>(std::clamp(sampleRate, 8000.0, 384000.0));
         stride = std::max(1, static_cast<int>(std::round(fs / (Wide ? 24000.f : 12000.f))));
@@ -463,7 +463,7 @@ public:
         head=pitchPhase=0;
         coefficients={};
         positive=negative=polarity=0;
-#ifdef THROAT_RIOT_TRACE
+#ifdef WHISKY_AND_CIGARS_TRACE
         referenceFilter={};
         reconstructionError=0;
 #endif
@@ -488,7 +488,7 @@ public:
     int latencySamples() const noexcept { return delay; }
 
     float drySample() const noexcept { return fullInput.at(delay); }
-#ifdef THROAT_RIOT_TRACE
+#ifdef WHISKY_AND_CIGARS_TRACE
     // Offline probe only. Capture the full-rate sum before peak protection.
     bool probeBeforeKnee=false;
     float probeSource() const noexcept { return excitation.at(baseDelay); }
@@ -514,10 +514,10 @@ public:
 #endif
     const auto& meters() const noexcept { return motion; }
 
-    float process(float input, const throat_riot::Values& controls) noexcept {
+    float process(float input, const whisky_and_cigars::Values& controls) noexcept {
         return process(std::isfinite(input) ? std::clamp(input,-64.f,64.f) : 0.f, 1, &controls);
     }
-    float process(float input, float amount, const throat_riot::Values* controls = nullptr) noexcept {
+    float process(float input, float amount, const whisky_and_cigars::Values* controls = nullptr) noexcept {
         amount = clamp01(amount);
         if (input != 0.f) zeroCount = 0;
         else if (zeroCount >= sleepAfter) {
@@ -559,7 +559,7 @@ public:
         // Only bend peaks added by the effect, after full-rate reconstruction.
         // Leave the dry path alone even for floating-point inputs above unity.
         const float sum=dry+wet;
-#ifdef THROAT_RIOT_TRACE
+#ifdef WHISKY_AND_CIGARS_TRACE
         if (probeBeforeKnee) return sum;
 #endif
         const float knee=std::max(.72f,std::abs(dry));
@@ -572,8 +572,8 @@ public:
 
 // Legacy and wide engines have separate prepared state. Padding only the
 // shorter modern path preserves the original project's host latency.
-#ifdef THROAT_RIOT_VOCAL_MODEL
-class ThroatRiotDSP {
+#ifdef WHISKY_AND_CIGARS_VOCAL_MODEL
+class WhiskyAndCigarsDSP {
     VoiceProcessor<false> legacy;
     VoiceProcessor<true> modern;
     std::array<float,1024> wet{}, dry{};
@@ -582,16 +582,16 @@ class ThroatRiotDSP {
 public:
     void prepare(double rate) {
         legacy.prepare(rate);
-#ifdef THROAT_RIOT_REBOUND
-        modern.prepare(rate,throat_riot::Model::rebound());
-#elif defined(THROAT_RIOT_ARTICULATION)
-        modern.prepare(rate,throat_riot::Model::articulation());
-#elif defined(THROAT_RIOT_PULSE_BODY)
-        modern.prepare(rate,throat_riot::Model::pulseBody());
-#elif defined(THROAT_RIOT_PHONATION)
-        modern.prepare(rate,throat_riot::Model::phonation());
+#ifdef WHISKY_AND_CIGARS_REBOUND
+        modern.prepare(rate,whisky_and_cigars::Model::rebound());
+#elif defined(WHISKY_AND_CIGARS_ARTICULATION)
+        modern.prepare(rate,whisky_and_cigars::Model::articulation());
+#elif defined(WHISKY_AND_CIGARS_PULSE_BODY)
+        modern.prepare(rate,whisky_and_cigars::Model::pulseBody());
+#elif defined(WHISKY_AND_CIGARS_PHONATION)
+        modern.prepare(rate,whisky_and_cigars::Model::phonation());
 #else
-        modern.prepare(rate,throat_riot::Model::candidate());
+        modern.prepare(rate,whisky_and_cigars::Model::candidate());
 #endif
         pad=legacy.latencySamples()-modern.latencySamples();
         reset();
@@ -609,7 +609,7 @@ public:
         lastDry=legacy.drySample();
         return y;
     }
-    float process(float input,const throat_riot::Values& values) noexcept {
+    float process(float input,const whisky_and_cigars::Values& values) noexcept {
         wet[head]=modern.process(input,values);
         dry[head]=modern.drySample();
         unsigned index=(head-pad)&1023u;
@@ -619,5 +619,5 @@ public:
     }
 };
 #else
-using ThroatRiotDSP=VoiceProcessor<false>;
+using WhiskyAndCigarsDSP=VoiceProcessor<false>;
 #endif

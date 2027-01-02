@@ -1,4 +1,4 @@
-name: Build and verify Throat Riot
+name: Build and verify Whisky and Cigars
 on:
   push:
     branches: [main]

@@ -178,7 +178,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/":
             return self.send(Path(__file__).with_suffix(".html").read_bytes())
         if self.path == "/config":
-            return self.send(dict(app="throat-riot-voice-lab", presets=presets,
+            return self.send(dict(app="whisky-and-cigars-voice-lab", presets=presets,
                                   controls=NAMES, version=manifest["reference"]))
         self.send_error(404)
 
@@ -214,7 +214,7 @@ def existing(port, stop):
     client = HTTPConnection("127.0.0.1", port, timeout=8)
     try:
         client.request("GET", "/config")
-        if json.load(client.getresponse()).get("app") != "throat-riot-voice-lab":
+        if json.load(client.getresponse()).get("app") != "whisky-and-cigars-voice-lab":
             raise SystemExit("Port belongs to a different application.")
         if stop:
             client.request("POST", "/stop", headers={"X-Voice-Lab": "stop"})
@@ -231,8 +231,8 @@ def existing(port, stop):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bundle", type=Path, default=ROOT / "build/riot/bin/throat-riot.vst3")
-    parser.add_argument("--host", type=Path, default=LAB / "throat-riot-host.exe")
+    parser.add_argument("--bundle", type=Path, default=ROOT / "build/win/bin/whisky-and-cigars.vst3")
+    parser.add_argument("--host", type=Path, default=LAB / "whisky-and-cigars-host.exe")
     parser.add_argument("--port", type=int, default=8769)
     parser.add_argument("--version", default=vst.VERSION, help="Expected version of an archived candidate bundle")
     parser.add_argument("--open", action="store_true")

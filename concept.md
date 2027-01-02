@@ -1,16 +1,16 @@
-# Throat Riot – Implementation plan up to version 1.0
+# Whisky and Cigars – Implementation plan up to version 1.0
 
-Throat Riot is an open-source VST3 for dry, monophonic vocals. Rasp adds a grainy edge and Growl adds a lower rolling texture. Both are independently controllable and automatable. Preserve pitch, vowel identity and intelligibility. Creaking and Rattle provide additional accents. The release targets are a signed universal macOS package and a signed Windows bundle for Intel, AMD and Arm.
+Whisky and Cigars is an open-source VST3 for dry, monophonic vocals. Rasp adds a grainy edge and Growl adds a lower rolling texture. Both are independently controllable and automatable. Preserve pitch, vowel identity and intelligibility. Creaking and Rattle provide additional accents. The release targets are a signed universal macOS package and a signed Windows bundle for Intel, AMD and Arm.
 
-**Experimental vocal model.** The [source-model study](research/VOCAL_MODEL.md) covers issues #3–14. The [fourth pass](research/VOCAL_MODEL.md#fourth-pass-on-texture-identity) tests pulse recovery, syllable timing and grouped Rattle contacts. The [fifth pass](research/VOCAL_MODEL.md#fifth-pass-on-vowel-texture-and-short-accents) keeps the warmer Growl and Striking rate change in the offline probe for further comparisons. The [sixth pass](research/VOCAL_MODEL.md#sixth-pass-on-the-growl-pulse) tests the low and high bands of Growl together. The 24 kHz variant requires `THROAT_RIOT_VOCAL_MODEL=ON` in a separate build directory. Keep the current sound for release builds until the blind listening results support a change.
+**Experimental vocal model.** The [source-model study](research/VOCAL_MODEL.md) covers issues #3–14. The [fourth pass](research/VOCAL_MODEL.md#fourth-pass-on-texture-identity) tests pulse recovery, syllable timing and grouped Rattle contacts. The [fifth pass](research/VOCAL_MODEL.md#fifth-pass-on-vowel-texture-and-short-accents) keeps the warmer Growl and Striking rate change in the offline probe for further comparisons. The [sixth pass](research/VOCAL_MODEL.md#sixth-pass-on-the-growl-pulse) tests the low and high bands of Growl together. The 24 kHz variant requires `WHISKY_AND_CIGARS_VOCAL_MODEL=ON` in a separate build directory. Keep the current sound for release builds until the blind listening results support a change.
 
-The [phonation experiment](research/PHONATION.md) compares synchronized human measurements with the audio estimator and tests four coupled effects. Build with `THROAT_RIOT_PHONATION=ON` in a separate directory to audition it.
+The [phonation experiment](research/PHONATION.md) compares synchronized human measurements with the audio estimator and tests four coupled effects. Build with `WHISKY_AND_CIGARS_PHONATION=ON` in a separate directory to audition it.
 
-The [pulse study](research/PULSE_STUDY.md) tests transparent resynthesis, pulse depth, shape and ventricular constriction. Use `THROAT_RIOT_PULSE_BODY=ON` in a separate build to try the causal Rasp variant with the other phonation effects.
+The [pulse study](research/PULSE_STUDY.md) tests transparent resynthesis, pulse depth, shape and ventricular constriction. Use `WHISKY_AND_CIGARS_PULSE_BODY=ON` in a separate build to try the causal Rasp variant with the other phonation effects.
 
-The [articulation study](research/ARTICULATION.md) tests transient Growl acceleration, Rasp relief on held vowels, spaced Creaking catches and a voiced Rattle rebound. Build with `THROAT_RIOT_ARTICULATION=ON` for the combined experiment. Release builds keep the existing sound.
+The [articulation study](research/ARTICULATION.md) tests transient Growl acceleration, Rasp relief on held vowels, spaced Creaking catches and a voiced Rattle rebound. Build with `WHISKY_AND_CIGARS_ARTICULATION=ON` for the combined experiment. Release builds keep the existing sound.
 
-The [Rattle follow-up](research/ARTICULATION.md#pressure-and-recovery) keeps the listener's selected Rasp, Growl and Creaking. Use `THROAT_RIOT_REBOUND=ON` in a separate build to hear pressure recovery after each contact, softer Melodic attacks and more distinct Striking pulses. Ratings are provisional. High rounded vowels and subtle effects on lyrics need further listening.
+The [Rattle follow-up](research/ARTICULATION.md#pressure-and-recovery) keeps the listener's selected Rasp, Growl and Creaking. Use `WHISKY_AND_CIGARS_REBOUND=ON` in a separate build to hear pressure recovery after each contact, softer Melodic attacks and more distinct Striking pulses. Ratings are provisional. High rounded vowels and subtle effects on lyrics need further listening.
 
 The [audio inspection workflow](docs/audio-quality.md) checks native renders for discontinuities, overloads, limiter action, automation errors and pitch changes. It includes a local listening report and known-fault calibration on singing.
 
@@ -69,13 +69,13 @@ Report the actual latency through `setLatency` and check it with an impulse. The
 
 ## Native hosts
 
-| Host process | Path below `throat-riot.vst3/Contents/` | Concrete proof |
+| Host process | Path below `whisky-and-cigars.vst3/Contents/` | Concrete proof |
 |---|---|---|
-| macOS Apple Silicon | `MacOS/throat-riot` | Universal Binary contains arm64 and x86_64. ARM64 host loads the arm64 share. |
-| macOS Intel | `MacOS/throat-riot` | Load the same bundle on an Intel Mac in an x86_64 host. |
-| Windows x64 | `x86_64-win/throat-riot.vst3` | PE 8664, regular x64 module in the x64 host. |
-| Windows ARM64 Classic | `arm64-win/throat-riot.vst3` | PE AA64, classic ARM64 module in native ARM64 host. |
-| Windows 11 Arm with Cubase | `arm64ec-win/throat-riot.vst3` | Arm64EC host, module with x64 identifier and hybrid feature, actually log loaded path. |
+| macOS Apple Silicon | `MacOS/whisky-and-cigars` | Universal Binary contains arm64 and x86_64. ARM64 host loads the arm64 share. |
+| macOS Intel | `MacOS/whisky-and-cigars` | Load the same bundle on an Intel Mac in an x86_64 host. |
+| Windows x64 | `x86_64-win/whisky-and-cigars.vst3` | PE 8664, regular x64 module in the x64 host. |
+| Windows ARM64 Classic | `arm64-win/whisky-and-cigars.vst3` | PE AA64, classic ARM64 module in native ARM64 host. |
+| Windows 11 Arm with Cubase | `arm64ec-win/whisky-and-cigars.vst3` | Arm64EC host, module with x64 identifier and hybrid feature, actually log loaded path. |
 
 Record the commit, toolchain, loaded module, CTest, validator, signal comparison and package hash for each architecture. Identify missing native tests. See [platform checks](.github/workflows/platform.yml), [build notes](research/OPEN_SOURCE_BUILDS.md) and [Windows host testing](WINDOWS.md). The Cubase shutdown hang seen with 0.2.0 remains unexplained. Repeat the [release order checks](CONTRIBUTING.md#release-order) when investigating unloading.
 

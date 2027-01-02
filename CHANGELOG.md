@@ -2,6 +2,10 @@
 
 ## 0.9.10 · Local development build
 
+- Rename the plug-in, bundle and build targets to Whisky and Cigars. Keep the existing VST3 classes, parameters and DSP defaults.
+- Fit the knobs, meter, switches and preset controls to the new wood and brass panel. Double-click the preset display to restore the default settings.
+- Read presets from both previous product directories and back up either previous Windows bundle during an update.
+- Add 20 factory presets after the original six. Fit names to the display and recognize matching settings when reopening the editor.
 - Couple all four textures through a shared pressure estimate and smooth transitions between light and firm contact.
 - Track three broad vowel regions from the LPC envelope. Shape Rasp grain and Creaking releases with the vowel.
 - Group Growl pulses by the estimated vocal cycle and remove the fixed half-rate modulation.

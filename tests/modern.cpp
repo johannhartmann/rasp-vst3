@@ -4,7 +4,7 @@
 #include <avrt.h>
 #pragma comment(lib,"avrt.lib")
 #endif
-#include "ThroatRiotDSP.h"
+#include "WhiskyAndCigarsDSP.h"
 #include "dsp/ScopedFlush.h"
 #include <cstring>
 #include <limits>
@@ -29,7 +29,7 @@ void operator delete[](void* p) noexcept { ::operator delete(p); }
 void operator delete[](void* p,std::size_t) noexcept { ::operator delete(p); }
 
 static void require(bool test) { if (!test) throw std::runtime_error("DSP regression"); }
-using namespace throat_riot;
+using namespace whisky_and_cigars;
 static void checkTract() {
     // Two known vowel envelopes at the internal rate. Move the first
     // two poles in opposite directions and keep the upper one fixed.
@@ -62,7 +62,7 @@ static void checkTract() {
 
 static void checkFlush() {
 #if defined(_M_X64) && !defined(_M_ARM64EC)
-    ThroatRiotDSP dsp;
+    WhiskyAndCigarsDSP dsp;
     dsp.prepare(48000);
     const unsigned initial=_mm_getcsr();
     const unsigned clean=(initial | _MM_MASK_UNDERFLOW) & ~(_MM_FLUSH_ZERO_ON | 0x40u);
@@ -123,7 +123,7 @@ static int benchmark(bool realtime) {
     float input[4800], peak=0;
     for (int i=0;i<4800;++i)
         input[i]=.15f*std::sin(.001308997f*19*i)+.1f*std::sin(.001308997f*95*i);
-    ThroatRiotDSP dsp;
+    WhiskyAndCigarsDSP dsp;
     dsp.prepare(48000);
 #ifdef _WIN32
     // Thread cycles exclude time spent off CPU. Compare long callbacks
@@ -202,14 +202,25 @@ int main(int argc,char** argv) {
     checkPitchSums();
     checkTract();
     checkFlush();
-    for (auto& p:factory()) {
+    const auto bank=factory();
+    require(bank.size()==26);
+    for (unsigned i=0;i<Count;++i) require(bank.front().values[i]==parameters[i].initial);
+    for (const auto& p:bank) {
+        require(!p.name.empty());
+        for (const auto& other:bank)
+            if (&other!=&p) require(p.name!=other.name && p.values!=other.values);
+        for (unsigned i=0;i<Count;++i) require(limit(i,p.values[i])==p.values[i]);
+        require(p.values[Rattle]>0 || p.values[Character]==0);
+        require(p.values[Rasp]>0 || p.values[Growl]>0 || p.values[Auto]==0);
         std::stringstream s;
         writePreset(s,p.values);
-        require(s.str().find("Throat Riot 1\n")==0);
-        std::istringstream previous("Rasp 1\r\n"+s.str().substr(s.str().find('\n')+1));
-        Values recalled{};
-        require(readPreset(previous,recalled));
-        for (unsigned i=0;i<Count;++i) require(std::abs(recalled[i]-p.values[i])<.0001f);
+        require(s.str().find("Whisky and Cigars 1\n")==0);
+        for (auto header:{"Rasp 1\r\n","Throat Riot 1\r\n"}) {
+            std::istringstream previous(header+s.str().substr(s.str().find('\n')+1));
+            Values recalled{};
+            require(readPreset(previous,recalled));
+            for (unsigned i=0;i<Count;++i) require(std::abs(recalled[i]-p.values[i])<.0001f);
+        }
         s<<"unknown 400\n";
         Values w;
         require(readPreset(s,w));
@@ -238,7 +249,7 @@ int main(int argc,char** argv) {
             if ((t>.015f && t<.040f) || (t>.63f && t<.65f)) require(accent>.99f);
             if ((t>.114f && t<.61f) || t>.725f) require(accent==0);
         }
-        ThroatRiotDSP dsp;
+        WhiskyAndCigarsDSP dsp;
         dsp.prepare(rate);
         Values off{0,0,0,0,1,1}, all{1,1,1,1,1,1};
         for (int i=0;i<rate/2;++i)

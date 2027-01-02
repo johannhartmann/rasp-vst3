@@ -10,7 +10,7 @@ The [authenticity plan](AUTHENTICITY_PLAN.md) starts with a direct comparison of
 
 Use [blind trials](../docs/voice-lab.md#blind-listening-with-private-human-vocals) to compare native builds on a dry vocal. The [listening report](LISTENING_011.md) describes the separate 0.9.11 experiment.
 
-The [phrase renderer](PHRASE_MOTION.md) and [Rattle renderer](RATTLE.md) supply the nine calibration voices for [level-matched comparisons](../CONTRIBUTING.md#listening). The offline models use future samples. The plug-in runs the [C++ processor](../src/ThroatRiotDSP.h).
+The [phrase renderer](PHRASE_MOTION.md) and [Rattle renderer](RATTLE.md) supply the nine calibration voices for [level-matched comparisons](../CONTRIBUTING.md#listening). The offline models use future samples. The plug-in runs the [C++ processor](../src/WhiskyAndCigarsDSP.h).
 
 ## References
 

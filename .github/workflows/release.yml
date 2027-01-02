@@ -57,8 +57,8 @@ jobs:
           VERSION: ${{ needs.candidate.outputs.version }}
         run: |
           cd installers
-          win="throat-riot-$VERSION-Windows-unsigned-Setup.exe"
-          mac="throat-riot-$VERSION-macOS-universal-unsigned.pkg"
+          win="whisky-and-cigars-$VERSION-Windows-unsigned-Setup.exe"
+          mac="whisky-and-cigars-$VERSION-macOS-universal-unsigned.pkg"
           (cd installer-Windows && sha256sum "$win" | diff -u --strip-trailing-cr SHA256SUMS -)
           (cd installer-macOS-universal && sha256sum "$mac" | diff -u --strip-trailing-cr SHA256SUMS -)
           {
@@ -84,7 +84,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: throat-riot-Windows-combined
+          name: whisky-and-cigars-Windows-combined
           path: candidate
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
         with:
@@ -125,13 +125,13 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          name: throat-riot-macOS-arm64
+          name: whisky-and-cigars-macOS-arm64
           path: candidate
       - name: Verify the tested universal bundle
         run: |
-          ditto -x -k candidate/throat-riot-macOS-arm64.zip unpacked
-          codesign --verify --strict unpacked/throat-riot.vst3
-          python3 scripts/check_resources.py unpacked/throat-riot.vst3
+          ditto -x -k candidate/whisky-and-cigars-macOS-arm64.zip unpacked
+          codesign --verify --strict unpacked/whisky-and-cigars.vst3
+          python3 scripts/check_resources.py unpacked/whisky-and-cigars.vst3
       - name: Sign the plug-in and installer, notarize and staple
         env:
           MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
@@ -173,8 +173,8 @@ jobs:
           printf '\n[Source](%s/tree/%s) · [Installation](%s/blob/%s/README.md) · [License](%s/blob/%s/LICENSE)\n' \
             "$base" "$GITHUB_SHA" "$base" "$GITHUB_SHA" "$base" "$GITHUB_SHA" >> notes.md
           version=${GITHUB_REF_NAME#v}
-          win="throat-riot-$version-Windows-Setup.exe"
-          mac="throat-riot-$version-macOS-universal.pkg"
+          win="whisky-and-cigars-$version-Windows-Setup.exe"
+          mac="whisky-and-cigars-$version-macOS-universal.pkg"
           (cd assets/signed-Windows && sha256sum "$win" | diff -u --strip-trailing-cr SHA256SUMS -)
           (cd assets/signed-macOS && sha256sum "$mac" | diff -u --strip-trailing-cr SHA256SUMS -)
           mkdir final
@@ -185,5 +185,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --verify-tag --draft \
-            --title "Throat Riot ${GITHUB_REF_NAME#v}" --notes-file notes.md \
+            --title "Whisky and Cigars ${GITHUB_REF_NAME#v}" --notes-file notes.md \
             final/*.exe final/*.pkg final/SHA256SUMS

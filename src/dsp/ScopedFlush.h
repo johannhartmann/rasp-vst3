@@ -3,7 +3,7 @@
 #include <xmmintrin.h>
 #endif
 
-namespace throat_riot {
+namespace whisky_and_cigars {
 // Silence can otherwise leave the recursive filters operating on subnormals.
 // Flush only underflowing results in the modern x64 DSP. Never enable DAZ,
 // unmask exceptions, or leave the calling audio thread in a different mode.

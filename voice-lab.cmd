@@ -21,9 +21,9 @@ exit /b %errorlevel%
 
 :build
 if exist "build\dev.cmd" (
-    call build\dev.cmd cmake --build build\riot --config Release --target throat-riot-vst3 --parallel 4
+    call build\dev.cmd cmake --build build\win --config Release --target whisky-and-cigars-vst3 --parallel 4
 ) else (
-    cmake --build build\riot --config Release --target throat-riot-vst3 --parallel 4
+    cmake --build build\win --config Release --target whisky-and-cigars-vst3 --parallel 4
 )
 if errorlevel 1 exit /b 1
 echo Build complete. Click Render again in Voice Lab.

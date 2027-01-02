@@ -1,13 +1,13 @@
 // Offline only. Mono float32, 48 kHz. No file I/O in the DSP.
-#define THROAT_RIOT_TRACE
-#include "ThroatRiotDSP.h"
+#define WHISKY_AND_CIGARS_TRACE
+#include "WhiskyAndCigarsDSP.h"
 #include "dsp/ScopedFlush.h"
 #include <fstream>
 #include <iostream>
 #include <string>
 
-using throat_riot::Model;
-using throat_riot::Values;
+using whisky_and_cigars::Model;
+using whisky_and_cigars::Values;
 
 template<bool Wide>
 int render(const Model& model, Values v, char** argv, const std::string& replay, bool pulses, bool beforeKnee) {
@@ -58,7 +58,7 @@ int render(const Model& model, Values v, char** argv, const std::string& replay,
 
 int main(int argc,char** argv) {
     if (argc<10) return 1;
-    const throat_riot::ScopedFlush flush(true);
+    const whisky_and_cigars::ScopedFlush flush(true);
     bool wide=false;
     bool pulses=false;
     bool beforeKnee=false;
