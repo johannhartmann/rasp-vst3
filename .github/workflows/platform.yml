@@ -23,10 +23,10 @@ jobs:
       ARCH: ${{ matrix.arch }}
       VS_ARCH: ${{ matrix.vs }}
     steps:
-      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
           architecture: ${{ matrix.python }}
@@ -63,7 +63,7 @@ jobs:
         name: Build universal installer and compare its expanded payload
         run: bash scripts/package-mac.sh --unsigned build/bin/whisky-and-cigars.vst3 installer
       - if: runner.os == 'macOS' && matrix.arch == 'arm64'
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: installer-macOS-universal
           path: |
@@ -76,7 +76,7 @@ jobs:
         run: cmake -E tar cf "whisky-and-cigars-${{ runner.os }}-${{ matrix.arch }}.zip" --format=zip whisky-and-cigars.vst3
       - working-directory: build/bin
         run: cmake -E sha256sum "whisky-and-cigars-${{ runner.os }}-${{ matrix.arch }}.zip"
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           path: build/bin/whisky-and-cigars-*.zip
           name: whisky-and-cigars-${{ runner.os }}-${{ matrix.arch }}
@@ -89,10 +89,10 @@ jobs:
     needs: build
     runs-on: windows-2022
     steps:
-      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
       - run: python -m pip install pefile==2024.8.26
@@ -117,13 +117,13 @@ jobs:
           python tests/check_package.py @paths --archive $zip
           if ($LASTEXITCODE) {exit $LASTEXITCODE}
           ./tests/signing.ps1 -Bundle combined/whisky-and-cigars.vst3
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: installer-Windows
           path: combined/installer/
           retention-days: 7
           if-no-files-found: error
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: whisky-and-cigars-Windows-combined
           path: |
@@ -147,10 +147,10 @@ jobs:
       ARCH: ${{ matrix.arch }}
       VS_ARCH: ${{ matrix.vs }}
     steps:
-      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           persist-credentials: false
-      - uses: actions/checkout@9f698171ed81b15d1823a05fc7211befd50c8ae0
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
         with:
           repository: steinbergmedia/vst3sdk
           ref: 3cdf9ca5d1f5b1b21e0a86832aa4abe55607bd96
@@ -161,7 +161,7 @@ jobs:
           git rev-parse HEAD
           cmake --version
           git -C .ci-sdk submodule update --init --depth 1 --jobs 4 base cmake pluginterfaces public.sdk
-      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.13'
           architecture: ${{ matrix.python }}
