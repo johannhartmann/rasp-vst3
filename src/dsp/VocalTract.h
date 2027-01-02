@@ -46,6 +46,9 @@ class VocalTract {
         }
     } body, mouth;
     Mode f1Dry, f1Moved, f2Dry, f2Moved;
+    Mode chest, crown, first;
+    float f3Target=3000, clusterAmount=0, alignment=0;
+    int clusterRefresh=0, firstRefresh=0;
     float f1Hz=550, f2Hz=1500, support=0, reliability=0;
     int refresh=0;
     float amount=0;
@@ -73,11 +76,15 @@ public:
         clearColour();
         clearBody();
         open=targetOpen=front=targetFront=.5f;
+        f3Target=3000;
         lower.tune(tau*dt*1700);
         upper.tune(tau*dt*3000);
         clear();
     }
     void clearBody() noexcept {
+        chest=crown={};
+        clusterRefresh=0;
+        clusterAmount=0;
         f1Dry=f1Moved=f2Dry=f2Moved={};
         f1Dry.radius=f1Moved.radius=body.dry.radius;
         f2Dry.radius=f2Moved.radius=mouth.dry.radius;
@@ -116,7 +123,34 @@ public:
         mouth.init(1500,std::exp(-tau*dt*165));
         amount=0;
     }
-    void clear() noexcept { lower.u=lower.v=upper.u=upper.v=0; }
+    float cluster(float x,float effort,bool fixed) noexcept {
+        clusterAmount+=dt*31*(effort*reliability-clusterAmount);
+        float amount=fixed ? .5f : clusterAmount;
+        if (--clusterRefresh<=0) {
+            clusterRefresh=12;
+            float centre=fixed ? 2900 : 2800+.42f*(f3Target-2800)+180*(front-.5f);
+            float spread=685-290*amount;
+            chest.radius=upper.radius+amount*(lower.radius-upper.radius);
+            crown.radius=chest.radius;
+            chest.tune(tau*dt*(centre-spread));
+            crown.tune(tau*dt*(centre+spread));
+        }
+        return amount*(chest.run(x)+crown.run(x));
+    }
+    float align(float x,float pitch,float confidence) noexcept {
+        if (--firstRefresh<=0) {
+            firstRefresh=12;
+            first.radius=body.dry.radius;
+            first.tune(tau*dt*body.target);
+        }
+        float proximity=std::max(0.f,1-std::abs(2*pitch-body.target)/135);
+        alignment+=dt*38*(proximity*confidence-alignment);
+        return alignment*first.run(x);
+    }
+    void clear() noexcept {
+        firstRefresh=0;
+        lower.u=lower.v=upper.u=upper.v=first.u=first.v=alignment=0;
+    }
 
     template<std::size_t N>
     void analyse(const std::array<double,N>& a) noexcept {
@@ -137,6 +171,7 @@ public:
         float f1=float(moment[0]/weight[0]);
         float f2=float(moment[1]/weight[1]);
         float f3=float(moment[2]/weight[2]);
+        f3Target=f3;
         body.target=f1;
         mouth.target=f2;
         targetOpen=std::clamp((f1-365)/370,0.f,1.f);

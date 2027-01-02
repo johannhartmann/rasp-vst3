@@ -179,6 +179,8 @@ def check_lock_controls():
 
 def check_sung_vowel(bundle):
     """Keep the original Ah audible under a substantial, irregular texture."""
+    from audio_faults import defects, peak_location
+
     check_lock_controls()
     rate, dry = wavfile.read(Path(__file__).resolve().parents[1]/'examples/input/ahh.wav')
     assert rate == 48000 and dry.ndim == 1
@@ -187,6 +189,12 @@ def check_sung_vowel(bundle):
                                   ('Melodic', [0,0,0,1], .10), ('Striking', [0,0,0,1,1], .14),
                                   ('Blend', [.58,.41,.68,.43,0,.26], .08)]:
         wet = render(bundle, dry, rate, 0, modern=controls)
+        flags = defects(dry, wet, rate)
+        for kind in ('click', 'dropout', 'plateau', 'pause', 'overload'):
+            assert not flags[kind], (name, kind, flags[kind][:10])
+        peak, sample = peak_location(wet)
+        assert peak < 0, (name, 'interpolated peak dBTP', peak, sample)
+        print(name, 'Ah dBTP', round(peak, 2), 'peak review', len(flags['peak-review']))
         # Discount pure gain so turning down the effect cannot pass this check.
         residual = wet - dry * (np.dot(wet, dry) / np.dot(dry, dry))
         strength = np.linalg.norm(residual) / np.linalg.norm(dry)

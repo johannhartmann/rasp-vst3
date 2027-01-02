@@ -2,6 +2,8 @@
 
 Run `.\voice-lab.cmd` on the development PC. It starts the listening page on [127.0.0.1:8769](http://127.0.0.1:8769/) or opens the running instance. Stop the service with `.\voice-lab.cmd --stop`. The server binds to loopback only. No Cubase session, audio driver, installation or internet connection is needed for rendering.
 
+For sample-level checks against a previous build, see [Audio inspection](audio-quality.md).
+
 ## Compare a change
 
 1. Select **Reeve** or **Sophie** and a setting. **Voice setting** recalls the settings chosen for that singer in Cubase. Use **Growl · 70%** and the **Line** loop on Sophie to check the lower pulse on a high note.

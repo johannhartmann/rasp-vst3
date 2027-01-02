@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Throat Riot · Audio inspection</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111719;color:#ebf3ee;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:26px 4vw}header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between}b,th{font-size:12px;color:#acc3c3;text-transform:uppercase;letter-spacing:1px}
+h1,h2,p{margin:5px 0 11px}h1{font-size:28px;letter-spacing:-.7px}h2{font-size:18px}
+p,small,summary{color:#aac0c0}button,select{background:#263336;color:inherit;padding:9px 14px;border:1px solid #425457;border-radius:6px;cursor:pointer;font:inherit}
+button:hover,select:hover{border-color:#f8bf6b}button.active{background:#ffd085;color:#172222;border-color:transparent}
+section,details{padding:18px 20px;margin-top:14px;background:#1a2325;border:1px solid #304043;border-radius:12px}
+#status{font-weight:600;color:#ffbb74}#play{background:#92edce;color:#111719;min-width:105px}summary{cursor:pointer}
+canvas{display:block;width:100%;height:220px;cursor:crosshair;background:#101517;border-radius:5px}input{width:100%;accent-color:#ffc870}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:6px 9px;border-bottom:1px solid #354749;white-space:nowrap}td:first-child,th:first-child{text-align:left}
+.scroll{overflow:auto}#events{max-height:210px;overflow:auto;display:flex;gap:6px;flex-wrap:wrap}#events button{padding:5px 11px;font-size:13px}
+.warn{color:#ff997e}#time{margin-left:auto;font:15px monospace}#tracks{margin:12px 0}.muted{color:#93b3b0}strong{color:#a1e5d0}
+</style>
+<main><header><div><b>Throat Riot &nbsp; / &nbsp; Signal lab</b><h1>Vocal inspection</h1></div><div id="status"></div></header>
+<p id="info"></p>
+<div class="row"><select id="take" aria-label="Recording"></select><button id="next">Next alert</button><button id="review">Next review</button></div>
+<section><div class="row"><h2 id="heading"></h2><span id="time"></span></div>
+<canvas id="scope" width="1600" height="360"></canvas>
+<input type="range" min="0" step=".001" id="position" aria-label="Playback position">
+<small>Wet waveform · gain-adjusted residual waveform · residual spectrum 0–12 kHz (−105 to −14 dBFS). Gold marks indicate review points. Red marks indicate alerts.</small>
+<div class="row" id="tracks"></div>
+<div class="row"><button id="play">Play</button><label><input id="loop" style="width:auto" type="checkbox" checked> Loop selection</label>
+<select id="duration" aria-label="Playback duration"><option value="1.5">1.5 seconds</option><option value=".3">300 ms</option><option value="4">4 seconds</option><option value="0">Full take</option></select><span id="gain"></span></div>
+<p id="note"></p><audio id="audio" preload="metadata"></audio></section>
+<section><h2 id="eventTitle"></h2><div id="events"></div>
+<p id="detail"></p></section>
+<section><h2>Measurements</h2><div id="metrics" class="scroll"></div><p id="knee"></p>
+<small>Stable frames use the dry pitch. CVT uses its own pitch estimate. The same sideband measure can reflect wanted vocal texture or interference. A higher value alone does not establish a fault.</small></section>
+<details open><summary>Known faults · calibrated on the captured voices</summary>
+<div id="validation" class="scroll"></div><p>Tests use 48 kHz mono. Faults are added after rendering. The target is 99% at −30 and −45 dBFS and on 1 ms zero gaps. The −60 dBFS cases measure sensitivity only.</p></details>
+<details><summary>How to read this report</summary><p>All times refer to latency-compensated input. Listening copies share a loudness target with peak headroom. Residual monitoring gain is capped at +18 dB. Measurements use raw samples.</p>
+<p>Click candidates use local high-frequency and prediction errors. Plateau, overload, dropout, pitch, block and pause flags require review. Tail marks the first 10 ms after a cut. Boundary includes the FIR edges. Knee marks transients explained by the output limiter. Peak-review marks possible peak processing without a separate limiter trace. Neither means a confirmed audible click.</p>
+<p>Automation uses a hot excerpt with an inserted pause. Event times are relative to that excerpt. Sidebands use offsets of 32–95 Hz from the dry harmonic ladder. The limiter comparison measures the isolated output correction against 8× processing. It cannot certify the entire signal path.</p></details>
+</main>
+<script>
+const data=/*REPORT*/, $=id=>document.getElementById(id), player=$('audio'), rows=data.rows;
+const fmt=(n,d=2)=>n==null?'—':Number(n).toFixed(d);
+function text(id,v){$(id).textContent=v}
+function button(label,fn){const b=document.createElement('button');b.textContent=label;b.onclick=fn;return b}
+function table(id,fields,lines){
+ const t=document.createElement('table');
+ for(const [i,line] of [fields,...lines].entries()){
+   const tr=t.insertRow(); for(const v of line){const c=document.createElement(i?'td':'th');c.textContent=v;tr.append(c)}
+ }
+ $(id).replaceChildren(t)
+}
+const m=data.manifest, total=rows.reduce((n,r)=>n+r.events.length,0);
+text('status',data.alerts+' alerts · '+(total-data.alerts)+' review points'+(data.calibration_failed?' · calibration failed':''));
+const clicks=rows.reduce((n,r)=>n+r.events.filter(e=>e.kind==='click').length,0);
+text('info',m.variant+' · '+m.arch+' · '+m.depth+'% · '+rows.length+' renders · '+fmt(data.minutes)+' minutes · '+m.sources.length+' takes · '+fmt(clicks/data.minutes)+' click flags/min');
+table('validation',['Fault','dBFS','Hits','Injected','Recall'],data.calibration.map(c=>[c.fault,c.level??'—',c.hits,c.total,fmt(100*c.hits/c.total,1)+'%']));
+rows.forEach((r,i)=>$('take').add(new Option(r.name+' / '+r.effect+'  ·  '+r.events.length,i)));
+let r,track,centre=0,from=0,to=0,base,token=0;
+function plot(){
+ const canvas=$('scope'),c=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+ c.fillStyle='#101517';c.fillRect(0,0,w,h);
+ for(const [key,y,color] of [['wave',53,'#8bdac8'],['residual',153,'#f8bc6d']]){
+   const s=atob(r.plot[key]);c.fillStyle=color;
+   for(let j=0;j<s.length;j+=2)c.fillRect(j*w/s.length,y-(s.charCodeAt(j+1)-128)*.39,2,Math.max(1,(s.charCodeAt(j+1)-s.charCodeAt(j))*.39));
+ }
+ const s=atob(r.plot.spectrum),cols=r.plot.cols,ny=s.length/cols;
+ const img=document.createElement('canvas');img.width=cols;img.height=ny;
+ const g=img.getContext('2d'),a=g.createImageData(cols,ny);
+ for(let i=0;i<s.length;i++){
+    const v=s.charCodeAt(i)/255,k=4*((ny-1-Math.floor(i/cols))*cols+i%cols);
+    a.data.set([15+240*v*v,23+180*v,31+125*Math.sin(v*Math.PI),255],k)
+ }
+ g.putImageData(a,0,0);c.drawImage(img,0,208,w,h-208);
+ for(const e of r.events){c.fillStyle=e.alert?'#ff785f':'#ffc675aa';c.fillRect(e.time*w/r.seconds,0,2,h)}
+ base=c.getImageData(0,0,w,h);cursor()
+}
+function cursor(){
+ const c=$('scope').getContext('2d'),t=player.paused?centre:player.currentTime;
+ c.putImageData(base,0,0);c.fillStyle='#ffffff12';c.fillRect(1600*from/r.seconds,0,1600*(to-from)/r.seconds,360);
+ c.fillStyle='white';c.fillRect(1600*t/r.seconds,0,3,360);
+ $('position').value=t;text('time',fmt(t,3)+' / '+fmt(r.seconds,3)+' s')
+}
+function focusTime(t,e){
+ const d=+$('duration').value||r.seconds;centre=t;
+ from=Math.max(0,Math.min(t-d/2,r.seconds-d));to=Math.min(from+d,r.seconds);
+ text('detail',e?e.kind+' · sample '+e.sample+' · wet minus dry '+fmt(e.level,1)+' dBFS'+(e.command_ms==null?'':' · nearest automation point '+fmt(e.command_ms,3)+' ms offset'):'');
+ player.currentTime=from;cursor()
+}
+function listen(){
+ player.play().catch(()=>text('note','Could not play audio. Keep the WAV files beside the report.'))
+}
+function switchTo(k){
+ const playing=!player.paused,id=++token,t=playing?player.currentTime:from;
+ track=k;player.pause();player.src=r.id+'-'+k+'.wav';player.onloadedmetadata=()=>{
+   if(id!==token)return;
+   player.currentTime=t;if(playing)listen()
+ };
+ for(const b of $('tracks').children)b.classList.toggle('active',b.dataset.key===k);
+ text('gain','Monitor gain '+fmt(r.audio[k],1)+' dB')
+}
+function show(index){
+ player.pause();$('take').value=index;r=rows[index];
+ text('heading',r.name+' · '+r.effect+' · '+r.rate+' Hz');
+ $('position').max=r.seconds;$('tracks').replaceChildren();$('events').replaceChildren();
+ for(const k of Object.keys(r.audio)){
+   const b=button(({wet:'Current',dry:'Dry',residual:'Residual',before:'Before limiter',previous:'Previous'})[k],()=>switchTo(k));
+   b.dataset.key=k;$('tracks').append(b)
+ }
+ text('eventTitle',r.events.length+' inspection points');
+ for(const e of r.events){
+   const b=button(fmt(e.time,4)+' s · '+e.kind,()=>{focusTime(e.time,e);listen()});if(e.alert)b.className='warn';$('events').append(b)
+ }
+ const metrics=(label,z)=>[label,fmt(z.peak),fmt(z.residual_db),fmt(z.high_db),z.pitch_ms??'—',z.frames,fmt(z.harmonic),fmt(z.side),fmt(z.other)];
+ let lines=[metrics('Dry',r.dry),metrics('Current',r.current)];
+ if(r.previous)lines.push(metrics('Previous',r.previous));
+ for(const sex of ['M','F']){const k=data.mapping[r.effect]+'_'+sex;if(data.cvt[k])lines.push(metrics(k,data.cvt[k]))}
+ table('metrics',['Source','Peak dBTP','Delta dB','4–9.5k dB','Pitch ms','Frames','Harmonic %','Side %','Other %'],lines);
+ const l=r.limiter;text('knee',(l?l.knee_samples+' samples limited · 1× vs 8× '+fmt(l.fold_db,1)+' dB · 4× vs 8× '+fmt(l.fold4_db,1)+' dB':'Maximum block difference '+Math.max(...r.blocks).toExponential(2)+' · control step crest '+fmt(r.automation_db,1)+' dB')+' · peak gain change '+fmt(r.compression?.drop,1)+' dB');
+ text('note','');plot();focusTime(r.events[0]?.time??Math.min(1,r.seconds/2),r.events[0]);switchTo('wet')
+}
+function next(alert){for(let j=1;j<=rows.length;j++){const i=(+ $('take').value+j)%rows.length,e=rows[i].events.find(x=>x.alert===alert);if(e){show(i);focusTime(e.time,e);return}}}
+$('next').onclick=()=>next(true);$('next').disabled=!data.alerts;$('review').onclick=()=>next(false);
+$('take').onchange=()=>show(+$('take').value);$('duration').onchange=()=>focusTime(centre);
+$('position').oninput=()=>focusTime(+$('position').value);
+$('scope').onclick=e=>focusTime(r.seconds*e.offsetX/$('scope').clientWidth);
+$('play').onclick=()=>{if(player.paused){player.currentTime=from;listen()}else player.pause()};
+player.onplay=()=>{text('play','Stop');requestAnimationFrame(tick)};
+player.onpause=()=>{text('play','Play');cursor()};
+function tick(){if(player.paused)return;if(player.currentTime>=to){if($('loop').checked)player.currentTime=from;else player.pause()}cursor();if(!player.paused)requestAnimationFrame(tick)}
+player.onended=()=>{if($('loop').checked){player.currentTime=from;listen()}};
+show(Math.max(0,rows.findIndex(x=>x.events.some(e=>e.alert))))
+</script></html>

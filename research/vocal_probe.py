@@ -25,10 +25,24 @@ VARIANTS = {
     "v3": "wide v3", "grain": "wide v3 contacts=1", "roll": "wide v3 contacts=2 protect=.82",
     "catch": "wide v3 contacts=4", "chatter": "wide v3 contacts=8",
     "surge": "wide model surge", "warm": "wide model warm", "balance": "wide model balance",
+    "feedback": "wide model feedback", "doublet": "wide model doublet",
+    "cluster": "wide model balance cluster", "fixed": "wide model balance fixed",
+    "split": "wide model split", "alignment": "wide model alignment",
+    "landing": "wide model balance landing",
+    "physics": "wide phonation",
+    "pulse-body": "wide pulse-body",
+    "articulation": "wide articulation",
+    "preferred": "wide preferred",
+    "rebound": "wide rebound",
+    "follow-roll": "wide pulse-body follow-roll",
+    "paired-catch": "wide pulse-body paired-catch",
+    "valve-rattle": "wide pulse-body valve-rattle",
+    "ease-hold": "wide pulse-body ease-hold",
     "excitation": "wide v2 excite sharp=1.18", "flat-source": "wide v2 excite",
     "resonant": "wide v2 body", "phrasing": "wide v2 phrase",
     "narrow": "model", "candidate": "wide model", "no-air": "wide model quiet",
     "hiss": "wide model stationary", "old-clock": "wide model original",
+    "am-air": "wide model am-air",
     "effort": "effort", "half-random": "effort random=.5", "no-random": "effort random=0",
     "polarity": "polarity", "yin": "yin", "tilt": "wide v2 tilt",
     "shift3": "wide v2 shift=.03", "shift6": "wide v2 shift=.06",
@@ -37,17 +51,23 @@ VARIANTS = {
 }
 
 
-def run(probe, x, values, flags):
+def run(probe, x, values, flags, *, replay=None):
     with tempfile.TemporaryDirectory() as tmp:
         src, dst, trace = (Path(tmp)/name for name in ("in", "out", "trace"))
         x.astype("f").tofile(src)
-        subprocess.run([probe, src, dst, trace, *map(str, values), *flags.split()], check=True)
+        options = flags.split()
+        if replay is not None:
+            path = Path(tmp)/"delta"
+            replay.astype("f").tofile(path)
+            options.append(f"replay={path}")
+        subprocess.run([probe, src, dst, trace, *map(str, values), *options], check=True)
         y = np.fromfile(dst, "f")
         step = 2 if "wide" in flags.split() else 4
-        data = np.fromfile(trace, "f").reshape(-1, len(COLUMNS))[:len(x[::step])]
+        columns = COLUMNS + (["source"] if "pulses" in options else [])
+        data = np.fromfile(trace, "f").reshape(-1, len(columns))[:len(x[::step])]
     if len(y) != len(x) or len(data) != len(x[::step]) or not np.isfinite(y).all() or not np.isfinite(data).all():
         raise ValueError("Invalid probe output")
-    return y, dict(zip(COLUMNS, data.T))
+    return y, dict(zip(columns, data.T))
 
 
 def db(x, ref):
@@ -249,7 +269,8 @@ if __name__ == "__main__":
     parser.add_argument("--trace", action="store_true")
     parser.add_argument("--pulse-at", type=float, metavar="SECONDS",
                         help="Measure the shared envelope pulse in a 250 ms vowel window")
-    for knob, default in [("rasp", 55), ("growl", 50), ("auto", 0)]:
+    for knob, default in [("rasp", 55), ("growl", 50), ("creaking", None),
+                          ("rattle", None), ("auto", 0)]:
         parser.add_argument("--"+knob, default=default, type=int, choices=range(101), metavar="0..100")
     args = parser.parse_args()
     args.out.mkdir(exist_ok=False, parents=True)
@@ -260,12 +281,17 @@ if __name__ == "__main__":
         takes.extend(controls())
     if len(set(name for name, _ in takes)) != len(takes):
         parser.error("Use inputs with distinct stems.")
+    levels = dict(rasp=args.rasp, growl=args.growl, creaking=args.creaking, rattle=args.rattle)
     rows = []
     for name, x in takes:
         for variant in dict.fromkeys(args.variant or ["baseline", "candidate"]):
             flags = VARIANTS[variant]
-            for effect, values in [("rasp", [args.rasp, 0]), ("growl", [0, args.growl])]:
-                y, trace = run(args.probe.resolve(), x, values+[0, 0, 0, args.auto], flags)
+            for index, (effect, depth) in enumerate(levels.items()):
+                if depth is None:
+                    continue
+                values = [0, 0, 0, 0, 0, args.auto]
+                values[index] = depth
+                y, trace = run(args.probe.resolve(), x, values, flags)
                 rate = 24000 if "wide" in flags.split() else 12000
                 stem = f"{name}-{variant}-{effect}"
                 rows.append(dict(take=name, effect=effect, variant=variant, rate=rate,
@@ -289,4 +315,4 @@ if __name__ == "__main__":
     except (OSError, subprocess.CalledProcessError):
         revision = "unknown"
     (args.out/"run.json").write_text(json.dumps(dict(revision=revision, rate=RATE, variants=VARIANTS,
-            probe=sha256(args.probe.read_bytes()).hexdigest(), depth=dict(rasp=args.rasp, growl=args.growl, auto=args.auto)), indent=2))
+            probe=sha256(args.probe.read_bytes()).hexdigest(), depth=dict(levels, auto=args.auto)), indent=2))

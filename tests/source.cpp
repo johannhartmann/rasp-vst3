@@ -18,6 +18,21 @@ int main() {
     const float mid=std::sqrt(.5f);
     float cubic=VoiceProcessor<true>::testHalfSample(-mid,mid,mid,-mid);
     REQUIRE(cubic>.88f && cubic<1 && cubic>mid);
+    // A faster mid-register growl should be transient. A steady 3:1
+    // lock caused long changes in tracked melody on the 241 Hz take.
+    for (float f : {156.f,241.f,267.f,414.f}) {
+        Source::Clock onset;
+        const auto model=Model::articulation();
+        const float step=f/24000;
+        float cycle=0;
+        for (int i=0;i<24000;++i) {
+            cycle+=step;
+            if (cycle>=1) cycle-=1;
+            onset.tick(model,1.f/24000,step,f,cycle,f,1,.55f,0,0,0);
+            if (i==1200 && f>200 && f<300) REQUIRE(onset.hz>69);
+            if (i>12000 || f==156 || f==414) REQUIRE(onset.hz<60);
+        }
+    }
     Source::Clock clock;
     Model lock;
     lock.clock=Model::Sustained;
@@ -187,10 +202,12 @@ int main() {
         }
         REQUIRE(peak>.9f && group.effort<.001f);
     }
-    auto checkVariant=[&](unsigned flag,Values v,bool changed) {
-        auto trial=Model::candidate();
+    auto checkVariant=[&](unsigned flag,Values v,bool changed,unsigned physics=0,
+                          Model base=Model::candidate()) {
+        auto trial=base;
         trial.contacts|=flag;
-        positive.prepare(48000,Model::candidate());
+        trial.physics|=physics;
+        positive.prepare(48000,base);
         negative.prepare(48000,trial);
         double difference=0;
         for (int i=0;i<48000;++i) {
@@ -206,6 +223,156 @@ int main() {
     checkVariant(Model::Warm,{.3f,0,.4f,.5f,1},false);
     checkVariant(Model::Balance,{0,1},true);
     checkVariant(Model::Balance,{.3f,0,.4f,.5f,1},false);
+    checkVariant(0,{1},true,Model::Feedback);
+    checkVariant(0,{1},true,Model::PulseBody);
+    checkVariant(0,{0,1,.6f,.7f},false,Model::PulseBody);
+    checkVariant(0,{0,1,.6f,.7f},false,Model::Feedback);
+    checkVariant(0,{0,1},true,Model::Cluster);
+    checkVariant(0,{1,0,.6f,.7f},false,Model::Cluster|Model::Static);
+    checkVariant(0,{0,0,1},true,Model::Doublet);
+    checkVariant(0,{1,1,0,.7f},false,Model::Doublet);
+    checkVariant(0,{0,0,0,1},true,Model::Split|Model::AlignRattle);
+    checkVariant(0,{1,1,1},false,Model::Split|Model::AlignRattle);
+    checkVariant(0,{0,1},true,Model::FollowRoll,Model::pulseBody());
+    checkVariant(0,{1,0,1,1},false,Model::FollowRoll,Model::pulseBody());
+    checkVariant(0,{0,0,1},true,Model::PairedCatch,Model::pulseBody());
+    checkVariant(0,{1,1,0,1},false,Model::PairedCatch,Model::pulseBody());
+    checkVariant(0,{0,0,0,1},true,Model::ValveRattle,Model::pulseBody());
+    checkVariant(0,{0,0,0,1,1},true,Model::ValveRattle,Model::pulseBody());
+    checkVariant(0,{1,1,1},false,Model::ValveRattle,Model::pulseBody());
+    checkVariant(0,{1},true,Model::EaseHold,Model::pulseBody());
+    checkVariant(0,{.5f,1,1,1},false,Model::EaseHold,Model::pulseBody());
+    checkVariant(0,{0,0,0,1},true,Model::Rebound,Model::preferred());
+    checkVariant(0,{0,0,0,1,1},true,Model::Rebound,Model::preferred());
+    checkVariant(0,{1,1,1},false,Model::Rebound,Model::preferred());
+    // Pressure must build before the rebound. A shorter obstruction
+    // stores less energy and both paths must settle in silence.
+    for (int rate : {8000,22050,24000,36000}) {
+        Source::RattleGroup shortHit, longHit;
+        float shortMax=0, longMax=0;
+        for (int i=0;i<rate/4;++i) {
+            float a=shortHit.release(1.f/rate,i<rate/250 ? 1.f : 0.f);
+            float b=longHit.release(1.f/rate,i<rate/50 ? 1.f : 0.f);
+            if (i<rate/50) REQUIRE(b==0);
+            shortMax=std::max(shortMax,a);
+            longMax=std::max(longMax,b);
+            if (i>rate/5) REQUIRE(a<1.e-5f && b<1.e-5f);
+        }
+        REQUIRE(shortMax>.05f && longMax>2*shortMax && longMax<1);
+    }
+    // On a stable vowel the first flutter separates into slower contacts.
+    // Count wraps independently of the dry pitch and compare equal spans.
+    for (int rate : {44100,48000,96000}) {
+        for (float character : {0.f,1.f}) {
+            positive.prepare(rate,Model::rebound());
+            Values v{0,0,0,1,character};
+            int early=0, late=0;
+            float previous=0;
+            for (int i=0;i<rate*2;++i) {
+                float phase=6.2831853f*235*i/rate;
+                float x=.22f*std::cos(phase)+.13f*std::cos(3*phase)+.07f*std::cos(9*phase);
+                positive.process(x,v);
+                float pulse=positive.meters().history().pulse;
+                if (pulse<previous-.5f) {
+                    if (i>=rate/10 && i<rate/2) ++early;
+                    if (i>=rate && i<rate+rate*2/5) ++late;
+                }
+                previous=pulse;
+            }
+            REQUIRE(late>=4 && late<early);
+            for (int i=0;i<rate/8;++i) {
+                float y=positive.process(0,v);
+                if (i>rate/40) REQUIRE(std::abs(y)<1.e-6f);
+            }
+        }
+    }
+    // The three solo choices from the listening test must remain exact.
+    for (auto v : {Values{1},Values{0,1},Values{0,0,1}}) {
+        positive.prepare(48000,Model::rebound());
+        negative.prepare(48000,v[Growl] ? Model::articulation() : Model::pulseBody());
+        for (int i=0;i<48000;++i) {
+            float x=.19f*std::cos(.031f*i)+.11f*std::cos(.062f*i);
+            REQUIRE(positive.process(x,v)==negative.process(x,v));
+        }
+    }
+    // On a single pitched input, the Creaking difference should contain
+    // the same carrier. Measure only its short onset, before the dry hold.
+    double bassEnergy=0;
+    for (int pitch : {120,240,420}) {
+        positive.prepare(48000,Model::phonation());
+        double re=0, im=0, energy=0, roughness=0, last=0;
+        constexpr int count=7200;
+        for (int i=0;i<count;++i) {
+            double phase=6.283185307179586*pitch*i/48000;
+            float wet=positive.process(.24f*float(std::cos(phase)),Values{0,0,1});
+            double delta=wet-positive.drySample();
+            re+=delta*std::cos(phase);
+            im+=delta*std::sin(phase);
+            energy+=delta*delta;
+            roughness+=(delta-last)*(delta-last);
+            last=delta;
+        }
+        REQUIRE(energy>.01);
+        REQUIRE(2*(re*re+im*im)>.12*count*energy);
+        REQUIRE(roughness<.02*energy);
+        // The wet high-pass should cut at least 3 dB more at 120 than
+        // at 420 Hz for the same input level and contact duration.
+        if (pitch==120) bassEnergy=energy;
+        if (pitch==420) REQUIRE(energy>2*bassEnergy);
+    }
+    // Cut through an active onset. Neither silence nor a quiet noise floor
+    // should replay the preceding cycle while the pitch tracker releases.
+    for (int rate : {44100,48000,96000}) {
+        for (auto model : {Model::phonation(),Model::articulation()})
+        for (float floor : {0.f, .0002f}) {
+            positive.prepare(rate,model);
+            const int stop=rate*78/1000;
+            unsigned seed=42;
+            float peak=0;
+            for (int i=0;i<stop+rate/20;++i) {
+                seed=1664525u*seed+1013904223u;
+                float x=i<stop ? .24f*std::cos(6.2831853f*240*i/rate)
+                               : floor*(float(seed>>8)/8388608.f-1);
+                float wet=positive.process(x,Values{0,0,1});
+                float added=std::abs(wet-positive.drySample());
+                if (i<stop+positive.latencySamples()) peak=std::max(peak,added);
+                else REQUIRE(added==0);
+            }
+            REQUIRE(peak>.01f);
+        }
+    }
+    // At most one deep catch in a group of openings. Count strong dips
+    // over a second at fixed effort, then check recovery without voicing.
+    for (int pitch : {120,240,420}) {
+        Source::Openings openings;
+        int catches=0;
+        float depth=0;
+        for (int i=0;i<2*pitch*32;++i) {
+            float phase=(i%32)/32.f;
+            depth=openings.next(phase,float(pitch),.7f,i<pitch*32 ? 1.f : 0.f);
+            REQUIRE(depth>=0 && depth<=1);
+            if (i%32==16 && depth>.9f) ++catches;
+        }
+        REQUIRE(catches>=39 && catches<=61);
+        REQUIRE(depth<1.e-6f);
+    }
+    Source::BackPressure resistance;
+    REQUIRE(resistance.update(.1f,1,3,1,1)==0);
+    float load=resistance.update(.5f,0,0,1,1);
+    REQUIRE(load>.35f && load<.36f);
+    REQUIRE(resistance.update(.9f,0,0,1,1)==load);
+    resistance.update(.1f,1,3,1,0);
+    REQUIRE(resistance.update(.5f,0,0,1,0)<load*.3f);
+    for (int rate : {12000,24000,48000}) {
+        Source::RattleGroup g;
+        float excursion=0;
+        for (int i=0;i<rate;++i) {
+            float slip=g.split(1.f/rate,i<rate/3 ? 1.f : 0.f,5.f,0.f);
+            excursion=std::max(excursion,slip);
+            REQUIRE(std::abs(slip)<.5f);
+        }
+        REQUIRE(excursion>.34f && std::abs(g.slip)<.001f);
+    }
     Model model=Model::candidate();
     model.shift=.06f;
     model.tilt=true;

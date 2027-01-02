@@ -11,7 +11,7 @@ struct Model {
     bool align=false, obstruct=false, memory=false, cubic=false;
     bool effort=false, polarity=false, tilt=false, yin=false;
     enum Clock { Original, LowerFloor, Free, Coupled, Sustained } clock=Original;
-    enum Air { Off, Stationary, Pulsed } air=Off;
+    enum Air { Off, Stationary, Pulsed, Modulated } air=Off;
     bool filterOnly=false, connected=false;
     float damping=0;
     float freeHz=55, direct=1, modulation=1, randomness=1, shift=0;
@@ -19,6 +19,10 @@ struct Model {
     float sharpness=0;
     enum { Grain=1, Roll=2, Catch=4, Chatter=8, Surge=16, Warm=32, Balance=64 };
     unsigned contacts=0;
+    enum { Feedback=1, Cluster=2, Split=4, Doublet=8, Landing=16, AlignRattle=32, Static=64,
+           PulseBody=128, FollowRoll=256, PairedCatch=512, ValveRattle=1024, EaseHold=2048,
+           Rebound=4096 };
+    unsigned physics=0;
     float protect=0;
     static Model previous() noexcept {
         Model m;
@@ -41,6 +45,33 @@ struct Model {
         Model m=third();
         m.contacts=Grain|Roll|Catch|Chatter;
         m.protect=.82f;
+        return m;
+    }
+    static Model phonation() noexcept {
+        Model m=candidate();
+        m.contacts|=Balance;
+        m.physics=Feedback|Cluster|Split|Doublet|Landing|AlignRattle;
+        return m;
+    }
+    static Model pulseBody() noexcept {
+        Model m=phonation();
+        m.physics=(m.physics & ~Feedback) | PulseBody;
+        return m;
+    }
+    static Model articulation() noexcept {
+        Model m=pulseBody();
+        m.physics|=FollowRoll|PairedCatch|ValveRattle|EaseHold;
+        return m;
+    }
+    // The four individual choices in the first articulation listening trial.
+    static Model preferred() noexcept {
+        Model m=pulseBody();
+        m.physics|=FollowRoll|ValveRattle;
+        return m;
+    }
+    static Model rebound() noexcept {
+        Model m=preferred();
+        m.physics|=Rebound;
         return m;
     }
 };
@@ -72,6 +103,7 @@ struct Source {
     // A soft phase pull keeps the roll continuous through changes in ratio.
     struct Clock {
         float phase=0, divisor=3, hz=0, ratio=0, fatigue=0;
+        float motion=0;
         void tick(const Model& m,float dt,float step,float f,float cycle,float smoothed,float stability,
                   float pressure,float fast,float wide,float breath) noexcept {
             if (m.clock==Model::Original || m.clock==Model::LowerFloor) {
@@ -93,9 +125,21 @@ struct Source {
                 float paired=ease(1-std::abs(smoothed/m.freeHz-2)/.67f);
                 if (m.clock==Model::Coupled) fatigue+=dt*8*(stability-fatigue);
                 float free=m.freeHz+5*(pressure-.55f)+7*wide+6*breath-10*paired*fatigue;
+                // Allow a faster roll in the middle register. Avoid pulling
+                // the low voice towards a sustained octave underneath it.
+                if (m.physics & Model::FollowRoll)
+                    free+=(19+8*pressure)*ease((smoothed-174)/93)*ease((396-smoothed)/105)
+                         *ease((.8f-fatigue)/.55f);
                 float q=f/free;
                 if (std::abs(q-ratio)>.62f) ratio=std::clamp(std::round(q),2.f,12.f);
                 float lock=stability*(1-.83f*fatigue)*ease(1-std::abs(q-ratio)/.55f);
+                if (m.physics & Model::Landing) {
+                    // Release during a bend. Pull briefly towards the nearest
+                    // ratio once the melody settles, without a phase reset.
+                    motion+=dt*(stability<1-motion ? 36.f : 8.f)*(1-stability-motion);
+                    if (ratio>2) lock+=motion*stability*ease(1-std::abs(q-ratio)/.45f)*(1-lock);
+                    else lock*=.25f;
+                }
                 float error=cycle-ratio*phase;
                 error-=std::round(error);
                 hz=std::clamp(free+lock*(f/ratio-free+12*error/ratio),38.f,105.f);
@@ -138,10 +182,63 @@ struct Source {
         }
     } contact;
 
+    // Sample back pressure across a closure. The next pulse encounters
+    // less flow, then recovers as the constriction opens. No audio recirculates.
+    struct BackPressure {
+        float load=0, peak=0, last=0;
+        float update(float cycle,float closure,float flow,float rms,float confidence) noexcept {
+            if (cycle>=.5f && last<.5f) {
+                load+=.71f*(peak-load);
+                peak=0;
+            }
+            last=cycle;
+            float velocity=std::abs(flow)/(std::abs(flow)+3*rms);
+            peak=std::max(peak,closure*velocity*confidence);
+            return load;
+        }
+    } resistance;
+
+    // Let pressure build across several openings. A short catch weakens
+    // one cycle, then the vowel recovers before the next catch.
+    struct Openings {
+        float last=0, before=0, after=0, charge=.58f;
+        float next(float cycle,float f,float drive,float gate,bool paired=false) noexcept {
+            if (cycle>=.5f && last<.5f) {
+                before=after;
+                charge+=gate*(paired ? std::clamp((61+24*drive)/f,.22f,.385f)
+                                     : std::min(.34f,(44+22*drive)/f));
+                if (charge>=1) {
+                    charge-=1;
+                    after=1;
+                } else after=before*(paired ? .08f : std::clamp(f*.0016f,.2f,.65f));
+            }
+            last=cycle;
+            float phase=cycle<.5f ? cycle+.5f : cycle-.5f;
+            return before+(after-before)*ease(phase);
+        }
+    } openings;
+
     // Energy accumulates between contacts. Once the fold starts making
     // contact it loses energy faster and must recover before a new group.
     struct RattleGroup {
         float charge=0, activity=0;
+        // The slow follower retains pressure after contact relaxes. Its
+        // excess over the fast follower drives an input-dependent rebound.
+        float compression=0, recovery=0;
+        float release(float dt,float contact) noexcept {
+            compression+=dt*310*(contact-compression);
+            recovery+=dt*81*(compression-recovery);
+            return std::max(0.f,recovery-compression);
+        }
+        float slip=0, velocity=0;
+        float split(float dt,float bend,float ratio,float drift) noexcept {
+            // A second contact pulls away from the first during a glide.
+            // Damped return prevents a step on re-entry.
+            float target=bend*(.35f+.12f*drift)+.10f*(ratio-std::round(ratio));
+            velocity+=dt*(2200*(target-slip)-68*velocity);
+            slip+=dt*velocity;
+            return slip;
+        }
         // A fast rise against a slower reference makes a changing vowel
         // accelerate the strikes briefly, even before a breath.
         float effort=0, sustained=0;
@@ -223,7 +320,7 @@ struct Source {
             band=2*v-band;
             return x-1.3f*amount*v;
         }
-    } protectG;
+    } protectG, protectR;
 
     struct Jet {
         float prev=1, mean=0, low=0, high=0;
@@ -259,6 +356,7 @@ struct Source {
     float friction(Model::Air air,float aperture,float gate) const noexcept {
         if (air==Model::Off) return 0;
         if (air==Model::Stationary) return .28f*std::sqrt(power)*gate;
+        if (air==Model::Modulated) return .28f*std::sqrt(fastPower)*gate;
         // Jet energy vanishes when fully open or closed and peaks near 1/3.
         float squeeze=1-aperture;
         return gate*std::sqrt(fastPower)*6.75f*aperture*squeeze*squeeze;

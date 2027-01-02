@@ -67,6 +67,7 @@ class VoiceProcessor {
     int hop = 72, frameLength = 288, compareLength = 100;
     int minLag = 6, maxLag = 72, baseDelay = 8, delay = 96;
     int filled = 0, cycleInThree = 0, zeroCount = 0, sleepAfter = 12000;
+    int quietFrames = 0;
     float rate = 12000.f, control = 0, controlSlew = 0, kSlew = 0;
     float periodicSlew = 0, gateAttack = 0, gateRelease = 0;
     float pitchLP = 0, pitchLP2 = 0, pitchPole = 0, previousInput = 0;
@@ -320,6 +321,8 @@ class VoiceProcessor {
 #ifdef THROAT_RIOT_TRACE
     throat_riot::Synthesis<order> referenceFilter;
     float reconstructionError=0;
+    float probeDelta=0;
+    bool probeReplay=false;
 #endif
     float transform(float sample, const throat_riot::Values* controls) noexcept {
         speech.push(sample);
@@ -371,9 +374,22 @@ class VoiceProcessor {
             const auto& synced=motion.model.align ? coefficients[(head-baseDelay)&31u] : k;
             head=(head+1)&31u;
 #ifdef THROAT_RIOT_TRACE
-            reconstructionError=referenceFilter.run(source,synced,0,0,motion.model.tilt ? .92f : .78f)-original;
+            reconstructionError=referenceFilter.run(source+probeDelta,synced,0,0,motion.model.tilt ? .92f : .78f)-original;
+            // Offline only. Full band = reconstructed carrier + the dry
+            // complement outside the analysis band. Keep dry pitch tracking.
+            if (probeReplay) return reconstructionError;
 #endif
-            return motion.run(*controls,gate,period,cycle,fastPower,slowPower,
+            float live=localConfidence;
+            if (motion.model.physics & throat_riot::Model::Doublet) {
+                // Use the existing lookahead to close before a cut to silence
+                // or room tone. Ignore brief zero crossings and let isolated
+                // noise samples reopen the gate by at most one step.
+                const float ahead=fullInput.at(0);
+                bool quiet=ahead*ahead<=.0025f*fastPower+1.e-10f;
+                quietFrames=std::clamp(quietFrames+(quiet ? 1 : -1),0,baseDelay);
+                live*=smooth(1.5f*(1.f-float(quietFrames)/baseDelay));
+            }
+            return motion.run(*controls,gate,period,cycle,fastPower,slowPower,reference,live,
                               speech,excitation,baseDelay,synced);
         }
         residualPower += residualSlew * (source * source - residualPower);
@@ -460,7 +476,7 @@ public:
         shortError = shortPower = fastPower = slowPower = gate = deEmph = 0;
         cycle = peak = peakPosition = steering = 0;
         oldVariation = variation = lastVariation = wear = 0;
-        cycleInThree = zeroCount = 0;
+        cycleInThree = zeroCount = quietFrames = 0;
         residualPower = burst = 0;
         previousClosure = nextClosure = {};
         grainState = 0xadf8543bu;
@@ -473,6 +489,13 @@ public:
 
     float drySample() const noexcept { return fullInput.at(delay); }
 #ifdef THROAT_RIOT_TRACE
+    // Offline probe only. Capture the full-rate sum before peak protection.
+    bool probeBeforeKnee=false;
+    float probeSource() const noexcept { return excitation.at(baseDelay); }
+    void replayExcitation(float delta) noexcept {
+        probeReplay=true;
+        probeDelta=delta;
+    }
     static float testHalfSample(float a,float b,float c,float d) noexcept {
         Ring<8> ring;
         for (auto v : {d,c,b,a}) ring.push(v);
@@ -536,6 +559,9 @@ public:
         // Only bend peaks added by the effect, after full-rate reconstruction.
         // Leave the dry path alone even for floating-point inputs above unity.
         const float sum=dry+wet;
+#ifdef THROAT_RIOT_TRACE
+        if (probeBeforeKnee) return sum;
+#endif
         const float knee=std::max(.72f,std::abs(dry));
         const float excess=std::abs(sum)-knee;
         if (excess<=0) return sum;
@@ -556,7 +582,17 @@ class ThroatRiotDSP {
 public:
     void prepare(double rate) {
         legacy.prepare(rate);
+#ifdef THROAT_RIOT_REBOUND
+        modern.prepare(rate,throat_riot::Model::rebound());
+#elif defined(THROAT_RIOT_ARTICULATION)
+        modern.prepare(rate,throat_riot::Model::articulation());
+#elif defined(THROAT_RIOT_PULSE_BODY)
+        modern.prepare(rate,throat_riot::Model::pulseBody());
+#elif defined(THROAT_RIOT_PHONATION)
+        modern.prepare(rate,throat_riot::Model::phonation());
+#else
         modern.prepare(rate,throat_riot::Model::candidate());
+#endif
         pad=legacy.latencySamples()-modern.latencySamples();
         reset();
     }

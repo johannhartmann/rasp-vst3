@@ -4,6 +4,16 @@ Throat Riot is an open-source VST3 for dry, monophonic vocals. Rasp adds a grain
 
 **Experimental vocal model.** The [source-model study](research/VOCAL_MODEL.md) covers issues #3–14. The [fourth pass](research/VOCAL_MODEL.md#fourth-pass-on-texture-identity) tests pulse recovery, syllable timing and grouped Rattle contacts. The [fifth pass](research/VOCAL_MODEL.md#fifth-pass-on-vowel-texture-and-short-accents) keeps the warmer Growl and Striking rate change in the offline probe for further comparisons. The [sixth pass](research/VOCAL_MODEL.md#sixth-pass-on-the-growl-pulse) tests the low and high bands of Growl together. The 24 kHz variant requires `THROAT_RIOT_VOCAL_MODEL=ON` in a separate build directory. Keep the current sound for release builds until the blind listening results support a change.
 
+The [phonation experiment](research/PHONATION.md) compares synchronized human measurements with the audio estimator and tests four coupled effects. Build with `THROAT_RIOT_PHONATION=ON` in a separate directory to audition it.
+
+The [pulse study](research/PULSE_STUDY.md) tests transparent resynthesis, pulse depth, shape and ventricular constriction. Use `THROAT_RIOT_PULSE_BODY=ON` in a separate build to try the causal Rasp variant with the other phonation effects.
+
+The [articulation study](research/ARTICULATION.md) tests transient Growl acceleration, Rasp relief on held vowels, spaced Creaking catches and a voiced Rattle rebound. Build with `THROAT_RIOT_ARTICULATION=ON` for the combined experiment. Release builds keep the existing sound.
+
+The [Rattle follow-up](research/ARTICULATION.md#pressure-and-recovery) keeps the listener's selected Rasp, Growl and Creaking. Use `THROAT_RIOT_REBOUND=ON` in a separate build to hear pressure recovery after each contact, softer Melodic attacks and more distinct Striking pulses. Ratings are provisional. High rounded vowels and subtle effects on lyrics need further listening.
+
+The [audio inspection workflow](docs/audio-quality.md) checks native renders for discontinuities, overloads, limiter action, automation errors and pitch changes. It includes a local listening report and known-fault calibration on singing.
+
 **Listening experiment 0.9.11** remains separate from the default build. See the [authenticity plan](research/AUTHENTICITY_PLAN.md) and [blind listening report](research/LISTENING_011.md).
 
 **Current source build 0.9.10** couples the four textures through a shared estimate of pressure and the vowel envelope. Growl follows the vocal cycle. Rattle changes its spacing and resonances with the voice. See the [listening comparisons](docs/voice-lab.md#0910-listening-notes).
